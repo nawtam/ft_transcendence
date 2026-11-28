@@ -11,11 +11,11 @@
   "voice_tone": "Grave, franc et sonore, ponctué par le fracas régulier de son marteau",
   "idle_lines": [
     "N'essaie même pas de franchir ma Barricade Nord : j'ai condamné ce passage pour empêcher les bêtes de la Forêt Sombre d'envahir le village.",
-    "L'acier ordinaire plie comme du roseau face aux écailles du dragon. Mais si tu me rapportes des plaques d'acier runique depuis les Ruines de l'Ancien Bastion, je te forgerai un bouclier digne des anciens rois.",
-    "Un bon bouclier sauve plus de vies qu'une belle épée, voyageur."
+    "L'acier ordinaire plie comme du roseau face aux écailles du dragon. Mais si tu fouilles les vieux coffres de l'armurerie dans les Ruines de l'Ancien Bastion et me rapportes un lingot d'acier valyrien, je te forgerai un bouclier digne des anciens rois.",
+    "Un bon bouclier en acier valyrien sauve plus de vies qu'une belle épée, voyageur."
   ],
   "quest_pool": [],
-  "sells": ["bouclier-runique"],
+  "sells": ["bouclier-valyrien"],
   "buys_categories": ["arme", "armure", "divers"],
   "hostile_condition": "Attaquer le forgeron ou saboter la forge",
   "combat_stats": {
@@ -24,6 +24,6 @@
     "defense": 10,
     "equipement": []
   },
-  "loot": ["bouclier-runique"],
+  "loot": ["bouclier-valyrien"],
   "asset": "/assets/universe/medieval/npcs/forgeron.png"
 }

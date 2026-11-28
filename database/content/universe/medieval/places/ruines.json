@@ -14,8 +14,7 @@
   "sous_zone": [
     {
       "name": "L'Armurerie Effondrée",
-      "description": "Une salle voûtée à moitié ensevelie où subsistent des plaques d'acier runique idéales pour forger un bouclier spécial.",
-      "type": "fouille",
+      "description": "Une salle voûtée à moitié ensevelie où trône un vieux coffre d'armurerie cerclé de fer, renfermant encore des lingots d'acier valyrien idéaux pour forger un bouclier légendaire.",      "type": "fouille",
       "acces_condition": "",
       "ambiance": "Sombre et poussiéreuse",
       "asset": "/assets/universe/medieval/places/armurerie-ruines.png"

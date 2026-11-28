@@ -1,0 +1,38 @@
+{
+  "name": "L'Enclume du Maître",
+  "description": "Une enclume massive gravée de runes anciennes au cœur de la Forge de Lancélion. Sous le marteau de Garrick, elle permet de travailler le rare acier valyrien.",
+  "asset": "/assets/universe/medieval/objects/enclume.png",
+  "locations": [
+    {
+      "place": "forge",
+      "sous_zone": "L'Enclume du Maître",
+      "probability": 1
+    }
+  ],
+  "reusable": true,
+  "respawn": false,
+  "interactions": [
+    {
+      "type": "craft",
+      "label": "Forger l'Écu en Acier Valyrien",
+      "requires_items": [
+        {
+          "item": "acier-valyrien",
+          "quantity": 1
+        }
+      ],
+      "consumes_items": true,
+      "loot_table": [
+        {
+          "item": "bouclier-valyrien",
+          "quantity": 1,
+          "probability": 1
+        }
+      ],
+      "success_probability": 1,
+      "success_text": "Dans une gerbe d'étincelles, le lingot d'acier valyrien prend forme sous le marteau de Garrick : vous obtenez l'Écu en Acier Valyrien !",
+      "fail_text": "Il vous faut un Lingot d'Acier Valyrien pour forger cet écu.",
+      "cooldown": "0"
+    }
+  ]
+}

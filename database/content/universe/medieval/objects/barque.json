@@ -1,0 +1,27 @@
+{
+  "name": "Barque du Ponton",
+  "description": "Une petite barque en bois sombre amarrée au ponton du Lac de Lancélion. C'est l'unique moyen autorisé par les lois anciennes pour traverser les eaux sacrées jusqu'à la Dame du Lac.",
+  "asset": "/assets/universe/medieval/objects/barque.png",
+  "locations": [
+    {
+      "place": "lac",
+      "sous_zone": "Le Ponton de Bois",
+      "probability": 1
+    }
+  ],
+  "reusable": true,
+  "respawn": false,
+  "interactions": [
+    {
+      "type": "examiner",
+      "label": "Embarquer pour traverser le lac",
+      "requires_items": [],
+      "consumes_items": false,
+      "loot_table": [],
+      "success_probability": 1,
+      "success_text": "Vous détachez l'amarre et ramez silencieusement à travers la brume argentée, rejoignant la Dame du Lac sans profaner les eaux sacrées.",
+      "fail_text": "La brume est trop épaisse pour distinguer la rive.",
+      "cooldown": "0"
+    }
+  ]
+}

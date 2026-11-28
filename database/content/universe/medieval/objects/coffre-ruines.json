@@ -1,0 +1,33 @@
+{
+  "name": "Coffre d'Armurerie Renforcé",
+  "description": "Un vieux coffre cerclé de fer noirci à demi enseveli sous les gravats de l'Armurerie Effondrée, dans les Ruines de l'Ancien Bastion.",
+  "asset": "/assets/universe/medieval/objects/coffre-ruines.png",
+  "locations": [
+    {
+      "place": "ruines",
+      "sous_zone": "L'Armurerie Effondrée",
+      "probability": 1
+    }
+  ],
+  "reusable": false,
+  "respawn": "jamais",
+  "interactions": [
+    {
+      "type": "fouille",
+      "label": "Fouiller le coffre d'armurerie",
+      "requires_items": [],
+      "consumes_items": false,
+      "loot_table": [
+        {
+          "item": "acier-valyrien",
+          "quantity": 1,
+          "probability": 1
+        }
+      ],
+      "success_probability": 1,
+      "success_text": "En forçant le couvercle rouillé, vous découvrez un précieux Lingot d'Acier Valyrien aux reflets sombres et ondulants !",
+      "fail_text": "Le coffre est vide.",
+      "cooldown": "0"
+    }
+  ]
+}
