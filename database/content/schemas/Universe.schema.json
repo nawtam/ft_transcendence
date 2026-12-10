@@ -34,7 +34,6 @@
           "properties": {
             "pools_by_character": {
               "type": "object",
-              "minProperties": 1,
               "propertyNames": { "$ref": "common.schema.json#/$defs/slug" },
               "additionalProperties": {
                 "type": "array",
@@ -65,7 +64,6 @@
           "properties": {
             "pool": {
               "type": "array",
-              "minItems": 1,
               "items": { "$ref": "#/$defs/pool_entry" },
               "$comment": "Chaque 'objectif' doit référencer un fichier team-obj.json existant."
             }
@@ -73,7 +71,7 @@
           "required": ["pool"]
         }
       },
-      "required": ["ffa", "coop", "equipes"]
+      "required": ["coop"]
     },
     "content_version": {
       "type": "string",

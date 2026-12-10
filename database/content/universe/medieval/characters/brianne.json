@@ -1,0 +1,28 @@
+{
+  "name": "Brianne",
+  "type": "clerc",
+  "description": "Une prêtresse bienveillante liée aux esprits des eaux de Lancélion, capable de soutenir ses alliés et d'apaiser la colère des anciens.",
+  "tags": ["humain", "clerc", "pretresse"],
+  "asset": "/assets/universe/medieval/characters/brianne.png",
+  "base_stats": {
+    "force": 2,
+    "agilite": 3,
+    "intelligence": 5,
+    "charisme": 6
+  },
+  "points": 5,
+  "stat_min": 1,
+  "stat_max": 10,
+  "starting_equipment": [],
+  "spawn_place": {
+    "place": "place-village",
+    "sous_zone": ""
+  },
+  "special_ability": {
+    "name": "Bénédiction des Eaux",
+    "description": "Restaure la vitalité d'un allié et favorise le dialogue avec les esprits et habitants du royaume.",
+    "cooldown": "2 tours"
+  },
+  "lore_background": "Gardienne des rituels de paix de Lancélion, Brianne cherche à libérer le royaume tout en apaisant le deuil du Roi Aegon.",
+  "voice_tone": "Doux, bienveillant et apaisant"
+}

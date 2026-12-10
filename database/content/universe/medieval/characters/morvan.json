@@ -1,0 +1,28 @@
+{
+  "name": "Morvan",
+  "type": "mage",
+  "description": "Un érudit itinérant versé dans les légendes anciennes des dragons et les décoctions alchimiques.",
+  "tags": ["humain", "mage", "erudit"],
+  "asset": "/assets/universe/medieval/characters/morvan.png",
+  "base_stats": {
+    "force": 2,
+    "agilite": 3,
+    "intelligence": 7,
+    "charisme": 4
+  },
+  "points": 5,
+  "stat_min": 1,
+  "stat_max": 10,
+  "starting_equipment": [],
+  "spawn_place": {
+    "place": "place-village",
+    "sous_zone": ""
+  },
+  "special_ability": {
+    "name": "Savoir Ancien",
+    "description": "Déchiffre les énigmes anciennes et amplifie les effets des préparations alchimiques contre les écailles de dragon.",
+    "cooldown": "2 tours"
+  },
+  "lore_background": "Chroniqueur formé aux archives de la couronne, Morvan étudie l'histoire d'Aegon et les faiblesses des dragons anciens.",
+  "voice_tone": "Posé, curieux et réfléchi"
+}

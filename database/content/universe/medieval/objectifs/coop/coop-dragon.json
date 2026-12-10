@@ -1,0 +1,60 @@
+{
+  "name": "La Chute de Balerion",
+  "description": "Explorer le Royaume de Lancélion, rassembler des armes capables de percer les écailles d'ébène de Balerion et rapporter sa langue au Roi Aegon.",
+  "difficulty": "moyen",
+  "steps": [
+    {
+      "order": 1,
+      "objective": "Se préparer au village, à la forge ou auprès de la Dame du Lac",
+      "indices": "Parlez aux habitants de Lancélion, fouillez les ruines pour trouver de l'acier valyrien ou résolvez l'énigme du lac.",
+      "target_npc": "",
+      "target_monster": "",
+      "target_item": "",
+      "target_place": {
+        "place": "place-village",
+        "sous_zone": ""
+      },
+      "optional": true,
+      "requires_all_players": false
+    },
+    {
+      "order": 2,
+      "objective": "Terrasser Balerion dans son antre volcanique et récupérer sa langue",
+      "indices": "Rejoignez l'Antre du Dragon au nord-ouest par la Forêt Sombre ou par le passage secret derrière la cascade.",
+      "target_npc": "",
+      "target_monster": "dragon",
+      "target_item": "langue-dragon",
+      "target_place": {
+        "place": "antre-dragon",
+        "sous_zone": ""
+      },
+      "optional": false,
+      "requires_all_players": false
+    },
+    {
+      "order": 3,
+      "objective": "Apporter la langue de Balerion au Roi Aegon au Château",
+      "indices": "Présentez la langue de Balerion aux gardes du Château de Lancélion pour obtenir audience auprès du Roi Aegon.",
+      "target_npc": "roi",
+      "target_monster": "",
+      "target_item": "langue-dragon",
+      "target_place": {
+        "place": "chateau",
+        "sous_zone": ""
+      },
+      "optional": false,
+      "requires_all_players": false
+    }
+  ],
+  "victory_text": "En découvrant la langue de Balerion, le Roi Aegon s'effondre en larmes, partagé entre le soulagement de voir son peuple sauvé et le chagrin d'avoir perdu le compagnon ailé qu'il aimait jadis. Il vous remercie avec gratitude et vous accorde la grâce royale.",
+  "reward": {
+    "xp": 500,
+    "items": []
+  },
+  "fail_condition": "Tous les joueurs sont vaincus",
+  "fail_consequence": {
+    "description": "L'ombre de Balerion continue de planer sur les cendres de Lancélion.",
+    "npc_disposition_change": [],
+    "permanent": false
+  }
+}

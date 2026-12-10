@@ -1,0 +1,28 @@
+{
+  "name": "Sire Arthur",
+  "type": "guerrier",
+  "description": "Un chevalier loyal de Lancélion formé au maniement des armes lourdes, déterminé à protéger le royaume face aux flammes de Balerion.",
+  "tags": ["humain", "guerrier", "chevalier"],
+  "asset": "/assets/universe/medieval/characters/sire-arthur.png",
+  "base_stats": {
+    "force": 6,
+    "agilite": 3,
+    "intelligence": 2,
+    "charisme": 4
+  },
+  "points": 5,
+  "stat_min": 1,
+  "stat_max": 10,
+  "starting_equipment": [],
+  "spawn_place": {
+    "place": "place-village",
+    "sous_zone": ""
+  },
+  "special_ability": {
+    "name": "Rempart de Lancélion",
+    "description": "Encaisse les coups à la place d'un allié et renforce l'efficacité des boucliers.",
+    "cooldown": "2 tours"
+  },
+  "lore_background": "Ancien écuyer de la garde royale de Lancélion, Sire Arthur a prêté serment de mettre fin à la folie de Balerion pour apaiser la douleur du Roi Aegon.",
+  "voice_tone": "Noble, déterminé et protecteur"
+}

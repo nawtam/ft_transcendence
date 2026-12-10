@@ -1,0 +1,28 @@
+{
+  "name": "Dame Yseult",
+  "type": "voleur",
+  "description": "Une éclaireuse agile qui connaît chaque recoin oublié du royaume, idéale pour infiltrer l'Ancien Bastion et frapper les points faibles des créatures.",
+  "tags": ["humain", "voleur", "eclaireuse"],
+  "asset": "/assets/universe/medieval/characters/dame-yseult.png",
+  "base_stats": {
+    "force": 3,
+    "agilite": 7,
+    "intelligence": 4,
+    "charisme": 4
+  },
+  "points": 5,
+  "stat_min": 1,
+  "stat_max": 10,
+  "starting_equipment": [],
+  "spawn_place": {
+    "place": "place-village",
+    "sous_zone": ""
+  },
+  "special_ability": {
+    "name": "Pas Silencieux",
+    "description": "Permet de fouiller les ruines discrètement et d'infliger des coups précis avec Excalibur ou une lame empoisonnée.",
+    "cooldown": "2 tours"
+  },
+  "lore_background": "Ancienne pisteuse des marches du Nord, Dame Yseult arpente les sentiers de Lancélion pour percer les défenses de Balerion.",
+  "voice_tone": "Vif, observateur et pragmatique"
+}
