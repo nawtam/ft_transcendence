@@ -102,7 +102,8 @@ function Registration() {
             required
             onChange={(e) => setCguAcceptees(e.target.checked)}
           />
-          J'accepte les <Link to="/conditions-generales" className="cg-link">conditions générales</Link>
+          J'accepte les <Link to="/conditions-generales" className="cg-link">conditions d'utilisation</Link> et
+          la <Link to="/politique-confidentialite" className="cg-link">politique de confidentialité</Link>
         </label>
 
         {erreur ? <p>{erreur}</p> : null}
