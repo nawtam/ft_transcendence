@@ -12,10 +12,23 @@ services:
     build:
       context: .
       dockerfile: gateway/containerfile
+    # Seul point d'entrée du projet : tout passe par le WAF.
     ports:
-      - "2026:443"
+      - "2026:8443"
+    environment:
+      # Certificat monté ci-dessous (au lieu de celui auto-généré par l'image).
+      SSL_CERT_FILE: /etc/nginx/certs/server.crt
+      SSL_CERT_KEY_FILE: /etc/nginx/certs/server.key
+      # WAF : On = bloque vraiment (DetectionOnly = journalise seulement).
+      MODSEC_RULE_ENGINE: "On"
+      # Niveau de paranoïa du CRS (1 à 4) : plus haut = plus de règles actives.
+      BLOCKING_PARANOIA: "2"
+      DETECTION_PARANOIA: "2"
+      # Seuil du score d'anomalie : une requête qui l'atteint est bloquée (403).
+      ANOMALY_INBOUND: "5"
+      ANOMALY_OUTBOUND: "4"
     volumes:
-      - ./gateway/certs:/etc/nginx/certs:Z
+      - ./gateway/certs:/etc/nginx/certs:ro,Z
     networks:
       - jdr-network
     depends_on:
@@ -59,8 +72,7 @@ services:
     depends_on:
       - postgres
       - vault
-    ports:
-      - "8000:8000"
+    # Pas de "ports:" : le service n'est joignable que via le gateway (WAF).
 
   game:
     build:
@@ -79,8 +91,7 @@ services:
       JWT_AUDIENCE: "rpg"
     volumes:
       - ./services/game/secrets/jwt_public.pem:/run/jwt_public.pem:ro
-    ports:
-      - "3001:3001"
+    # Pas de "ports:" : le service n'est joignable que via le gateway (WAF).
     networks:
       - jdr-network
     depends_on:
