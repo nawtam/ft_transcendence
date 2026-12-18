@@ -33,7 +33,8 @@ CREATE TABLE IF NOT EXISTS player_stat (
     games_played INTEGER NOT NULL DEFAULT 0,
     victories INTEGER NOT NULL DEFAULT 0,
     defeats INTEGER NOT NULL DEFAULT 0,
-    total_xp INTEGER NOT NULL DEFAULT 0
+    total_xp INTEGER NOT NULL DEFAULT 0,
+    total_duration_sec INTEGER NOT NULL DEFAULT 0  
 );
 
 CREATE TABLE IF NOT EXISTS match_history (
@@ -48,3 +49,17 @@ CREATE TABLE IF NOT EXISTS match_history (
 
 ALTER TABLE player_stat OWNER TO game_user;
 ALTER TABLE match_history OWNER TO game_user;
+
+CREATE TABLE IF NOT EXISTS match_players (
+    match_id INTEGER NOT NULL REFERENCES match_history(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL,
+    character_id TEXT,
+    character_name TEXT,
+    result TEXT NOT NULL CHECK (result IN ('victory', 'defeat', 'draw')),
+    xp_gained INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (match_id, user_id)
+);
+
+ALTER TABLE match_players OWNER TO game_user;
+
+CREATE INDEX IF NOT EXISTS idx_match_players_user_id ON match_players(user_id);
