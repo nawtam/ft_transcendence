@@ -70,8 +70,10 @@ services:
     networks:
       - jdr-network
     depends_on:
-      - postgres
-      - vault
+      postgres:
+        condition: service_healthy
+      vault:
+        condition: service_started
     # Pas de "ports:" : le service n'est joignable que via le gateway (WAF).
 
   game:
@@ -89,13 +91,16 @@ services:
       JWT_PUBLIC_KEY_FILE: /run/jwt_public.pem
       JWT_ISSUER: "auth"
       JWT_AUDIENCE: "rpg"
+      UNIVERSE_DIR: /app/universe/medieval  
     volumes:
       - ./services/game/secrets/jwt_public.pem:/run/jwt_public.pem:ro
+      - ./database/content/universe:/app/universe:ro
     # Pas de "ports:" : le service n'est joignable que via le gateway (WAF).
     networks:
       - jdr-network
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
 
   ia:
     build:
@@ -113,7 +118,8 @@ services:
     networks:
       - jdr-network
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
 
   postgres:
     image: docker.io/pgvector/pgvector:pg16
@@ -130,7 +136,11 @@ services:
       - ./database/init:/docker-entrypoint-initdb.d:Z
     networks:
       - jdr-network
-
+    healthcheck:
+        test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_ADMIN_USER}"]
+        interval: 2s
+        timeout: 3s
+        retries: 10
 secrets:
   auth_vault_secret_id:
     file: ./services/auth/secrets/vault_secret_id.txt
