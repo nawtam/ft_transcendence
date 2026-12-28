@@ -1,83 +1,80 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { ensureMoi } from './authSession';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ensureMoi, logout, type Moi } from './authSession';
+import { lireApi } from '../connexion/api';
 
-export interface Joueur {
-  pseudo: string;
-  niveau: number;
-  classe: string;
-  xpActuel: number;
-  xpTotal: number;
-  or: number;
-  action: number;
-  actionMax: number;
-  rank: string;
-  force: number;
-  agilite: number;
-  endurance: number;
-  intelligence: number;
-  pv: number;
-  pvMax: number;
-  energie: number;
-  energieMax: number;
-  lieuActuel: string;
-  victoires: number;
-  defaites: number;
+export interface PartieJouee {
+  gameId: string;
+  mode: string;
+  secondes: number;
+  date: string;
+  personnageId: string | null;
+  personnage: string | null;
+  resultat: 'victoire' | 'defaite';
+  xp: number;
+  compagnons: string[];
 }
 
-const JOUEUR_DEFAUT: Joueur = {
-  pseudo: '',
-  niveau: 1,
-  classe: 'Aventurier',
-  xpActuel: 0,
-  xpTotal: 100,
-  or: 0,
-  action: 0,
-  actionMax: 100,
-  rank: '—',
-  force: 0,
-  agilite: 0,
-  endurance: 0,
-  intelligence: 0,
-  pv: 100,
-  pvMax: 100,
-  energie: 100,
-  energieMax: 100,
-  lieuActuel: 'Le village',
-  victoires: 0,
-  defaites: 0,
-};
+export interface Profil {
+  id: string;
+  pseudo: string;
+  avatar: string | null;
+  niveau: number;
+  stats: {
+    parties: number;
+    victoires: number;
+    defaites: number;
+    xp: number;
+    niveau: number;
+    xpNiveau: number;
+    xpParNiveau: number;
+    secondes: number;
+  };
+  historique: PartieJouee[];
+  avatars: string[];
+}
 
 interface JoueurContextType {
-  joueur: Joueur;
-  setJoueur: React.Dispatch<React.SetStateAction<Joueur>>;
+  /** Compte connecté, ou null. */
+  moi: Moi | null;
+  /** Profil de jeu, chargé juste après la connexion. */
+  profil: Profil | null;
+  /** Vrai dès qu'on sait si quelqu'un est connecté. */
   pret: boolean;
+  /** À appeler après une connexion, une inscription ou la fin d'une partie. */
+  rafraichir: () => Promise<void>;
+  deconnecter: () => Promise<void>;
 }
 
 const JoueurContext = createContext<JoueurContextType | null>(null);
 
 export function JoueurProvider({ children }: { children: ReactNode }) {
-  const [joueur, setJoueur] = useState<Joueur>(JOUEUR_DEFAUT);
+  const [moi, setMoi] = useState<Moi | null>(null);
+  const [profil, setProfil] = useState<Profil | null>(null);
   const [pret, setPret] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    ensureMoi().then((moi) => {
-      if (cancelled) return;
-      if (moi) {
-        setJoueur((j) => ({ ...j, pseudo: moi.username }));
-      }
-      setPret(true);
-    });
-    return () => {
-      cancelled = true;
-    };
+  const rafraichir = useCallback(async () => {
+    const compte = await ensureMoi();
+    // Même compte qu'avant : on garde le même objet, sinon le canal social se rouvrirait.
+    setMoi((avant) => (avant && compte && avant.id === compte.id ? avant : compte));
+    setPret(true);
+    setProfil(compte ? await lireApi<Profil>('/me').catch(() => null) : null);
   }, []);
 
-  return (
-    <JoueurContext.Provider value={{ joueur, setJoueur, pret }}>
-      {children}
-    </JoueurContext.Provider>
+  useEffect(() => {
+    rafraichir();
+  }, [rafraichir]);
+
+  const deconnecter = useCallback(async () => {
+    await logout();
+    setMoi(null);
+    setProfil(null);
+  }, []);
+
+  const valeur = useMemo(
+    () => ({ moi, profil, pret, rafraichir, deconnecter }),
+    [moi, profil, pret, rafraichir, deconnecter],
   );
+  return <JoueurContext.Provider value={valeur}>{children}</JoueurContext.Provider>;
 }
 
 export function useJoueur() {

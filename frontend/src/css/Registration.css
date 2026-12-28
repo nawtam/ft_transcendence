@@ -52,7 +52,6 @@
 
 .reg-pseudo,
 .reg-mail,
-.reg-dob,
 .reg-mdp {
   display: block;
   font-family: var(--font-display);
@@ -68,7 +67,7 @@
 }
 
 .reg-form input[type="text"],
-.reg-form input[type="date"],
+.reg-form input[type="email"],
 .reg-form input[type="password"] {
   width: 100%;
   background-color: var(--color-bg);

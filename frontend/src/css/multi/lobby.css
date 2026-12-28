@@ -14,7 +14,7 @@
   position: relative;
   min-height: 100vh;
   color: var(--texte-clair);
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: 'Cormorant Garamond', 'EB Garamond', Georgia, serif;
   background-color: #0d0a08;
   background-image:
     linear-gradient(180deg, rgba(8, 6, 5, 0.94) 0%, rgba(8, 6, 5, 0.88) 30%, rgba(8, 6, 5, 0.7) 65%, rgba(8, 6, 5, 0.45) 100%),
@@ -290,4 +290,44 @@
   .page-lobby__contenu {
     padding: 28px 20px 50px;
   }
+}
+
+/* --- Invitations depuis la table --- */
+.panneau-joueurs__invitations {
+  padding: 10px 12px;
+  border: 1px solid var(--bordure-carte);
+  border-radius: 8px;
+}
+.panneau-joueurs__invitations summary {
+  color: var(--or-clair);
+  cursor: pointer;
+}
+.panneau-joueurs__invitations ul {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0;
+  list-style: none;
+}
+.panneau-joueurs__invitations li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.panneau-joueurs__invitations li span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.panneau-joueurs__invitations button {
+  padding: 4px 10px;
+  border: 1px solid var(--or);
+  border-radius: 6px;
+  background: none;
+  color: var(--or-clair);
+  font: inherit;
+  cursor: pointer;
+}
+.panneau-joueurs__invitations code {
+  user-select: all;
+  overflow-wrap: anywhere;
 }

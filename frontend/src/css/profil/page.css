@@ -86,3 +86,71 @@
   z-index: 1;
   padding: 1.5rem;
 }
+
+/* --- Onglets en vrais boutons, textes lisibles --- */
+.barre-onglets button {
+  border: 0;
+  background: transparent;
+  font-size: 0.85rem;
+}
+.barre-onglets button:focus-visible,
+.p-avatar--bouton:focus-visible,
+.choix-embleme button:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: -2px;
+}
+.p-avatar--bouton {
+  padding: 0;
+  cursor: pointer;
+}
+.p-avatar--bouton:hover {
+  border-color: var(--color-gold-bright);
+}
+.profil-vide {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+.profil-sauvegardes {
+  margin-top: 1.5rem;
+}
+.palmares strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+.box-main :is(.p-perso, .p-mode, .succes-desc, .quete-desc, .succes-compteur, .quetes-reset) {
+  font-size: 0.92rem;
+}
+.multi-partie {
+  flex-wrap: wrap;
+}
+.choix-embleme {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 10px;
+}
+.choix-embleme button {
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+.choix-embleme button:hover {
+  background-color: var(--gold-15);
+}
+.choix-embleme button[aria-pressed='true'] {
+  border-color: var(--color-gold);
+}
+
+@media (max-width: 600px) {
+  .barre-onglets button {
+    min-width: 0;
+    padding-inline: 2px;
+    font-size: 0.68rem;
+    letter-spacing: 0.04em;
+  }
+}

@@ -1,112 +1,93 @@
-import { Link } from 'react-router-dom'
-import { useJoueur } from '../context/JoueurContext.tsx';
-import { useMonde } from '../context/MondeContext.tsx';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { getContenu, type LieuContenu } from '../connexion/contenu';
+import { listerSauvegardes, type Sauvegarde } from '../connexion/sauvegardes';
+import { useJoueur } from '../context/JoueurContext';
+import EnteteProfil from '../composants/EnteteProfil';
+import Header from '../composants/Header';
+import { duree } from '../composants/ListeSauvegardes';
+import '../css/profil/refs.css';
+import '../css/profil/page.css';
+import '../css/profil/banner.css';
+import '../css/profil/solo.css';
 import '../css/aventure.css';
 
+/** Camp de base du joueur solo : où il en est, le royaume à parcourir, et la porte d'entrée du jeu. */
 function Aventure() {
-  const { joueur } = useJoueur();
-  const { lieux, quetesAventure } = useMonde();
+  const { profil } = useJoueur();
+  const [lieux, setLieux] = useState<LieuContenu[]>([]);
+  const [derniere, setDerniere] = useState<Sauvegarde | null>(null);
 
-  const pourcentagePV = (joueur.pv / joueur.pvMax) * 100;
-  const pourcentageEN = (joueur.energie / joueur.energieMax) * 100;
-  const pourcentageXP = (joueur.xpActuel / joueur.xpTotal) * 100;
+  useEffect(() => {
+    let annule = false;
+    getContenu().then((c) => !annule && setLieux(c.lieux)).catch(() => {});
+    listerSauvegardes()
+      .then((liste) => !annule && setDerniere(liste.find((s) => s.resume.mode === 'solo' && !s.resume.fin) ?? null))
+      .catch(() => {});
+    return () => {
+      annule = true;
+    };
+  }, []);
+
+  const solo = profil?.historique.filter((p) => p.mode === 'solo') ?? [];
+  const victoires = solo.filter((p) => p.resultat === 'victoire').length;
 
   return (
     <div>
-      <header className="header">
-        <span className="Transcendence">Transcendence</span>
-      </header>
+      <Header />
       <div className="p-page">
         <Link to="/" className="btn-retour">← Retour</Link>
 
         <main className="box-main">
-          <div className="p-player-info">
-            <div className="p-avatar-wrapper">
-              <span className="p-stat-or">{joueur.or} Or</span>
-              <span className="p-stat-action">{joueur.action} Points d'action</span>
-              <span className="p-lieuActuel"> Lieu actuel : {joueur.lieuActuel}</span>
-              <span className="p-player-rank">{joueur.rank}</span>
-              <div className="p-avatar">{joueur.pseudo.charAt(0).toUpperCase()}</div>
-              <div className="p-level-badge">Niv. {joueur.niveau}</div>
+          <EnteteProfil details={derniere ? `Lieu actuel : ${derniere.resume.lieu}` : undefined} />
+
+          <div className="contenu-perso">
+            <div className="stat-perso">
+              <div className="stat-force">{solo.length}<span>Aventures</span></div>
+              <div className="stat-agilite">{victoires}<span>Victoires</span></div>
+              <div className="stat-endurance">{solo.length - victoires}<span>Défaites</span></div>
+              <div className="stat-intelligent">{duree(solo.reduce((t, p) => t + p.secondes, 0))}<span>De jeu</span></div>
             </div>
 
-            <span className="p-player-pseudo">{joueur.pseudo}</span>
-            <span className="p-player-classe">{joueur.classe}</span>
-
-            <div className="p-player-xp-row">
-              <div className="p-xp-barre-fond">
-                <div className="p-xp-barre-remplie" style={{ width: `${pourcentageXP}%` }}></div>
-              </div>
+            <div className="lieux">
+              <span className="title-lieux">Le royaume de Lancélion</span>
+              <ul className="liste-lieux">
+                {lieux.map((lieu) => (
+                  <li key={lieu.id} className={`lieu-carte ${lieu.id === derniere?.resume.lieuId ? 'decouvert' : ''}`}>
+                    <span className="lieu-etat"></span>
+                    <div className="lieu-infos">
+                      <p className="lieu-nom">{lieu.nom}</p>
+                      <p className="lieu-desc">{lieu.description}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
             </div>
 
-            <div className="profil-txt-xp">
-              <span className="p-xp-text">Expérience</span>
-              <span className="p-xp-text">{joueur.xpActuel}/{joueur.xpTotal}</span>
+            <div className="quetes-aventure">
+              <span className="title-quetes-aventure">Dernière aventure</span>
+              {derniere ? (
+                <ul className="liste-quetes-aventure">
+                  <li className="quete-aventure-carte decouverte">
+                    <span className="quete-aventure-etat"></span>
+                    <div className="quete-aventure-infos">
+                      <p className="quete-aventure-titre">{derniere.resume.personnage}</p>
+                      <p className="quete-aventure-desc">
+                        Tour {derniere.resume.tour}, {derniere.resume.pv}/{derniere.resume.pvMax} PV. {derniere.resume.objectif}
+                      </p>
+                    </div>
+                  </li>
+                </ul>
+              ) : (
+                <p className="plus-tard">Aucune aventure en cours</p>
+              )}
             </div>
           </div>
-           <div className="contenu-perso">
-                  
-                  <div classeName="stat-perso">
-                    <div className="stat-force">{joueur.force}
-                    <span>Force</span></div>
-                    <div className="stat-agilite">{joueur.agilite}
-                    <span>Agilité</span></div>
-                    <div className="stat-endurance">{joueur.endurance}
-                    <span>Endurance</span></div>
-                    <div className="stat-intelligent">{joueur.intelligence}
-                    <span>Intélligence</span></div>
-                  </div>
-                  
-
-                  <div className="profil-vitality">
-                    <p className="title-pv">Point de vie</p>
-                    <p className="profil-pv">{joueur.pv} / {joueur.pvMax}</p>
-                    <div className="pv-barre" style={{ width: `${pourcentagePV}%` }}></div>
-                    <p className="title-energie">Energie</p>
-                    <p className="profil-energie">{joueur.energie} / {joueur.energieMax}</p>
-                    <div className="energie-barre" style={{ width: `${pourcentageEN}%` }}></div>
-                    </div>
-
-                  <div className= "profil-inventaire">
-                  <span className="title-inventaire">inventaire</span>
-                  <span className="plus-tard">a faire</span>
-                    </div>
-                  <div className="lieux">
-                <span className="title-lieux">Lieux</span>
-                <ul className="liste-lieux">
-                  {lieux.map((lieu) => (
-                    <li key={lieu.id} className={`lieu-carte ${lieu.decouvert ? "decouvert" : "inconnu"}`}>
-                      <span className="lieu-etat"></span>
-                      <div className="lieu-infos">
-                        <p className="lieu-nom">{lieu.decouvert ? lieu.nom : "????"}</p>
-                        <p className="lieu-desc">{lieu.decouvert ? lieu.description : "????"}</p>
-                      </div>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                  <div className="quetes-aventure">
-                <span className="title-quetes-aventure">Quêtes</span>
-                <ul className="liste-quetes-aventure">
-                  {quetesAventure.map((q) => (
-                    <li key={q.id} className={`quete-aventure-carte ${q.decouverte ? "decouverte" : "inconnue"}`}>
-                      <span className="quete-aventure-etat"></span>
-                      <div className="quete-aventure-infos">
-          <p className="quete-aventure-titre">
-            {q.decouverte ? q.titre : "????"}
-            {q.decouverte && <span className={`quete-aventure-type ${q.type}`}>{q.type}</span>}
-          </p>
-          <p className="quete-aventure-desc">{q.decouverte ? q.description : "????"}</p>
-        </div>
-      </li>
-    ))}
-  </ul>
-</div>
-                    </div>
-                  <Link to="/play-Aventure" className="btn-play">Jouer</Link>
+          <Link to="/play-Aventure" className="btn-play">Jouer</Link>
         </main>
       </div>
     </div>
   );
 }
-export default Aventure
+
+export default Aventure;

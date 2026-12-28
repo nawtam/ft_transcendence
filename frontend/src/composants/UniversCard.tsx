@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import type { Universe } from '../../context/multi/universes';
+import type { Universe } from '../context/multi/universe';
 import { getGamesByUniverse } from '../context/multi/games';
 import '../css/multi/UniversCard.css';
 import { useEffect, useState } from 'react';

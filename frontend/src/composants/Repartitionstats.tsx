@@ -1,76 +1,52 @@
-import { useState } from 'react';
+import { STATS, type Stat, type Stats } from '../connexion/contenu';
 import '../css/multi/Repartitionstats.css';
 
-interface Attribut {
-  cle: string;
-  nom: string;
-  base: number;
+interface RepartitionStatsProps {
+  /** Statistiques du personnage choisi, avant bonus. */
+  bases?: Partial<Stats>;
+  bonus: Stats;
+  points: number;
+  max: number;
+  onChange: (bonus: Stats) => void;
 }
 
-const ATTRIBUTS: Attribut[] = [
-  { cle: 'force', nom: 'Force', base: 10 },
-  { cle: 'agilite', nom: 'Agilité', base: 5 },
-  { cle: 'intelligence', nom: 'Intelligence', base: 5 },
-];
-
-const POINTS_DISPONIBLES = 5;
-const BONUS_MAX_PAR_ATTRIBUT = 3;
-
-// NB : purement local pour l'instant (pas de back). La répartition finale n'est
-// pas encore remontée à useLobby/useLobbyContext — à brancher plus tard si elle
-// doit être visible par les autres joueurs ou envoyée au serveur.
-export default function RepartitionStats() {
-  const [bonus, setBonus] = useState<Record<string, number>>(
-    Object.fromEntries(ATTRIBUTS.map((attribut) => [attribut.cle, 0])),
-  );
-
-  const pointsUtilises = Object.values(bonus).reduce((total, valeur) => total + valeur, 0);
-  const pointsRestants = POINTS_DISPONIBLES - pointsUtilises;
-
-  const modifier = (cle: string, delta: number) => {
-    setBonus((precedent) => {
-      const valeurActuelle = precedent[cle];
-      const nouvelleValeur = valeurActuelle + delta;
-
-      if (nouvelleValeur < 0 || nouvelleValeur > BONUS_MAX_PAR_ATTRIBUT) return precedent;
-      if (delta > 0 && pointsRestants <= 0) return precedent;
-
-      return { ...precedent, [cle]: nouvelleValeur };
-    });
-  };
+/** Points à répartir. Le serveur refait le compte : ici, on évite seulement les erreurs. */
+export default function RepartitionStats({ bases = {}, bonus, points, max, onChange }: RepartitionStatsProps) {
+  const utilises = Object.values(bonus).reduce((total, valeur) => total + valeur, 0);
+  const modifier = (cle: Stat, delta: number) => onChange({ ...bonus, [cle]: bonus[cle] + delta });
 
   return (
     <div className="repartition-stats">
       <div className="repartition-stats__entete">
         <p className="repartition-stats__titre">Affiner les statistiques</p>
         <span className="repartition-stats__points">
-          {pointsUtilises}/{POINTS_DISPONIBLES} points — +{BONUS_MAX_PAR_ATTRIBUT} par attribut
+          {utilises}/{points} points — +{max} par attribut
         </span>
       </div>
 
-      {ATTRIBUTS.map((attribut) => (
-        <div key={attribut.cle} className="repartition-stats__ligne">
-          <span className="repartition-stats__nom">{attribut.nom}</span>
-          <div className="repartition-stats__controle">
-            <button
-              type="button"
-              onClick={() => modifier(attribut.cle, -1)}
-              disabled={bonus[attribut.cle] === 0}
-            >
-              −
-            </button>
-            <span className="repartition-stats__valeur">{attribut.base + bonus[attribut.cle]}</span>
-            <button
-              type="button"
-              onClick={() => modifier(attribut.cle, 1)}
-              disabled={bonus[attribut.cle] === BONUS_MAX_PAR_ATTRIBUT || pointsRestants === 0}
-            >
-              +
-            </button>
+      {STATS.map(({ cle, nom, effet }) => {
+        const base = bases[cle] ?? 0;
+        return (
+          <div key={cle} className="repartition-stats__ligne">
+            <span className="repartition-stats__nom" title={effet}>{nom}</span>
+            <div className="repartition-stats__controle">
+              <button type="button" onClick={() => modifier(cle, -1)} disabled={bonus[cle] === 0} aria-label={`Retirer un point de ${nom}`}>
+                −
+              </button>
+              <span className="repartition-stats__valeur">{base + bonus[cle]}</span>
+              <button
+                type="button"
+                onClick={() => modifier(cle, 1)}
+                disabled={bonus[cle] === max || utilises === points}
+                aria-label={`Ajouter un point de ${nom}`}
+              >
+                +
+              </button>
+            </div>
+            <span className="repartition-stats__base">{effet}</span>
           </div>
-          <span className="repartition-stats__base">(base {attribut.base})</span>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

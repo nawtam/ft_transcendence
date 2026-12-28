@@ -47,7 +47,7 @@ export default function ModaleRejoindrePartie({ onFermer, onRejointe }: ModaleRe
           type="text"
           value={code}
           onChange={(event) => setCode(event.target.value)}
-          placeholder="ex : game-1789…"
+          placeholder="ex : game-a1b2-c3d4-e5f6"
           onKeyDown={(event) => {
             if (event.key === 'Enter') valider();
           }}

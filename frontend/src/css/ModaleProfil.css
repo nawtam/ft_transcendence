@@ -1,0 +1,64 @@
+.profil-ami__tete {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.profil-ami__tete p {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.profil-ami__tete strong,
+.profil-ami h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  color: var(--color-gold);
+}
+
+.profil-ami h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.profil-ami__bilan {
+  display: flex;
+  gap: 32px;
+  margin: 20px 0;
+}
+
+.profil-ami__bilan div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.profil-ami__bilan dt {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.profil-ami__bilan dd {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+.profil-ami ul {
+  max-height: 240px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.profil-ami li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  border-top: 1px solid color-mix(in oklch, var(--color-gold) 15%, transparent);
+}
+
+.profil-ami small {
+  color: var(--color-text-muted);
+}

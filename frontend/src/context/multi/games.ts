@@ -1,14 +1,19 @@
-export type GameMode = 'cooperatif' | 'chacunPourSoi' | 'equipeVsEquipe';
+import { fetchAvecSession } from '../authSession';
+import { traduire, typographier } from '../../connexion/api';
+
+export type GameMode = 'solo' | 'cooperatif' | 'chacunPourSoi' | 'equipeVsEquipe';
 
 export type GameVisibility = 'public' | 'prive';
 
 export const modeLabels: Record<GameMode, string> = {
+  solo: 'Solo',
   cooperatif: 'Coopératif',
   chacunPourSoi: 'Chacun pour soi',
   equipeVsEquipe: 'Équipe vs Équipe',
 };
 
 export const modeDescriptions: Record<GameMode, string> = {
+  solo: 'Un héros, seul face au Fléau Ailé.',
   cooperatif: 'Le groupe partage un objectif commun — vous gagnez ensemble.',
   chacunPourSoi: 'Un seul héros triomphe. Les récompenses sont personnelles.',
   equipeVsEquipe: 'Deux factions s\'affrontent pour la même relique.',
@@ -19,14 +24,12 @@ export interface Game {
   universeId: string;
   titre: string;
   hote: string;
+  hoteNom: string;
+  enCours: boolean;
   mode: GameMode;
   visibilite: GameVisibility;
   joueursActuels: number;
   joueursMax: number;
-  narration: string;
-  recompensePA: number;
-  recompenseXP: number;
-  difficulte: number;
   playerIds: string[];
 }
 
@@ -37,9 +40,13 @@ type GameApi = {
   gameId: string;
   mode: GameMode;
   maxPlayers: number;
-  hostUserId: string;
+  hostUserId?: string;
+  hostName?: string | null;
+  started?: boolean;
   visibilite: GameVisibility;
-  playerIds: string[];
+  // Absents pour une partie privée dont on ne fait pas partie.
+  playerIds?: string[];
+  nbJoueurs?: number;
   titre?: string;
   universeId?: string | null;
   hasPassword?: boolean;
@@ -51,23 +58,21 @@ function mapGame(raw: GameApi, universeIdFallback?: string): Game {
     gameId: raw.gameId,
     universeId: raw.universeId || universeIdFallback || 'fantastique',
     titre: raw.titre || `Partie ${raw.gameId}`,
-    hote: raw.hostUserId,
+    hote: raw.hostUserId ?? '',
+    hoteNom: raw.hostName || 'un aventurier',
+    enCours: Boolean(raw.started),
     mode: raw.mode,
     visibilite: raw.visibilite,
-    joueursActuels: raw.playerIds?.length ?? 0,
+    joueursActuels: raw.playerIds?.length ?? raw.nbJoueurs ?? 0,
     joueursMax: raw.maxPlayers,
     playerIds: raw.playerIds ?? [],
-    narration: 'Le briefing sera généré par l\'IA.',
-    recompensePA: 0,
-    recompenseXP: 0,
-    difficulte: 1,
   };
 }
 
 async function readError(res: Response): Promise<string> {
   try {
     const body = await res.json();
-    return body.error || res.statusText;
+    return traduire(body.error || res.statusText);
   } catch {
     return res.statusText;
   }
@@ -82,7 +87,7 @@ export interface NouvellePartie {
 }
 
 export async function getGamesByUniverse(universeId: string): Promise<Game[]> {
-  const res = await fetch(`${API}/games`);
+  const res = await fetchAvecSession(`${API}/games`);
   if (!res.ok) throw new Error(await readError(res));
   const data = await res.json();
   return (data.games as GameApi[])
@@ -94,7 +99,7 @@ export async function getGameById(
   gameId: string,
   universeId?: string,
 ): Promise<Game | undefined> {
-  const res = await fetch(`${API}/games/${encodeURIComponent(gameId)}`);
+  const res = await fetchAvecSession(`${API}/games/${encodeURIComponent(gameId)}`);
   if (res.status === 404) return undefined;
   if (!res.ok) throw new Error(await readError(res));
   return mapGame(await res.json(), universeId);
@@ -105,16 +110,15 @@ export async function creerPartie(
   donnees: NouvellePartie,
   _hostUserId = DEFAULT_USER_ID,
 ): Promise<Game> {
-  const res = await fetch(`${API}/games`, {
+  const res = await fetchAvecSession(`${API}/games`, {
     method: 'POST',
-    credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       mode: donnees.mode,
       maxPlayers: donnees.joueursMax,
       visibilite: donnees.visibilite,
       password: donnees.visibilite === 'prive' ? donnees.password : null,
-      titre: donnees.titre,
+      titre: typographier(donnees.titre),
       universeId,
     }),
   });
@@ -126,9 +130,8 @@ export async function rejoindrePartie(
   gameId: string,
   options: { userId?: string; password?: string; universeId?: string } = {},
 ): Promise<Game> {
-  const res = await fetch(`${API}/games/${encodeURIComponent(gameId)}/join`, {
+  const res = await fetchAvecSession(`${API}/games/${encodeURIComponent(gameId)}/join`, {
     method: 'POST',
-    credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       password: options.password ?? null,

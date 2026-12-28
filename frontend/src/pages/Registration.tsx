@@ -1,20 +1,28 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useState, type FormEvent } from 'react'
+import { useJoueur } from '../context/JoueurContext'
+import ChampTexte from '../composants/ChampTexte'
+import { verifierEmail, verifierNouveauMdp, verifierPseudo } from '../connexion/verifications'
 import '../css/Registration.css'
 
 function Registration() {
   const [pseudo, setPseudo] = useState('')
   const [mdp, setMdp] = useState('')
   const [email, setEmail] = useState('')
-  const [dob, setDob] = useState('')
   const [cguAcceptees, setCguAcceptees] = useState(false)
   const [erreur, setErreur] = useState('')
+  const [erreurs, setErreurs] = useState({ pseudo: '', email: '', mdp: '' })
   const [enCours, setEnCours] = useState(false)
   const navigate = useNavigate()
+  const { rafraichir } = useJoueur()
 
   async function gererSoumission(e: FormEvent) {
     e.preventDefault()
     setErreur('')
+
+    const trouvees = { pseudo: verifierPseudo(pseudo), email: verifierEmail(email), mdp: verifierNouveauMdp(mdp, pseudo, email) }
+    setErreurs(trouvees)
+    if (trouvees.pseudo || trouvees.email || trouvees.mdp) return
 
     if (!cguAcceptees) {
       setErreur('Tu dois accepter les conditions générales.')
@@ -28,8 +36,8 @@ function Registration() {
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          username: pseudo,
-          email,
+          username: pseudo.trim(),
+          email: email.trim(),
           password: mdp,
         }),
       })
@@ -47,6 +55,7 @@ function Registration() {
         return
       }
 
+      await rafraichir()
       navigate('/')
     } catch {
       setErreur('Impossible de joindre le serveur.')
@@ -62,36 +71,41 @@ function Registration() {
       </header>
       <Link to="/Connexion" className="reg-back">← Retour</Link>
 
-      <form className="reg-form" onSubmit={gererSoumission}>
+      <form className="reg-form" onSubmit={gererSoumission} noValidate>
         <h1 className="reg-title">Inscription</h1>
-        <span className="reg-pseudo">Pseudo</span>
-        <input
+        <ChampTexte
+          libelle="Pseudo"
+          classeLibelle="reg-pseudo"
           type="text"
+          autoComplete="username"
+          maxLength={32}
           placeholder="nom de jeu"
           value={pseudo}
+          erreur={erreurs.pseudo}
           onChange={(e) => setPseudo(e.target.value)}
         />
 
-        <span className="reg-mail">mail</span>
-        <input
-          type="text"
+        <ChampTexte
+          libelle="mail"
+          classeLibelle="reg-mail"
+          type="email"
+          autoComplete="email"
           placeholder="email@"
           value={email}
+          erreur={erreurs.email}
           onChange={(e) => setEmail(e.target.value)}
         />
 
-        <span className="reg-dob">Date de naissance</span>
-        <input
-          type="date"
-          value={dob}
-          onChange={(e) => setDob(e.target.value)}
-        />
-
-        <span className="reg-mdp">Mot de passe</span>
-        <input
+        <ChampTexte
+          libelle="Mot de passe"
+          classeLibelle="reg-mdp"
           type="password"
+          autoComplete="new-password"
+          maxLength={128}
           placeholder="••••••••"
           value={mdp}
+          aide="8 caractères au moins."
+          erreur={erreurs.mdp}
           onChange={(e) => setMdp(e.target.value)}
         />
 
@@ -99,14 +113,13 @@ function Registration() {
           <input
             type="checkbox"
             checked={cguAcceptees}
-            required
             onChange={(e) => setCguAcceptees(e.target.checked)}
           />
           J'accepte les <Link to="/conditions-generales" className="cg-link">conditions d'utilisation</Link> et
           la <Link to="/politique-confidentialite" className="cg-link">politique de confidentialité</Link>
         </label>
 
-        {erreur ? <p>{erreur}</p> : null}
+        {erreur ? <p role="alert">{erreur}</p> : null}
 
         <button className="btn-reg-entrer" type="submit" disabled={enCours}>
           {enCours ? 'Création…' : 'Entrer'}
