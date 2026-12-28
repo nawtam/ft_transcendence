@@ -1,7 +1,10 @@
 from datetime import datetime
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, EmailStr, StringConstraints
+from pydantic import BaseModel, ConfigDict, EmailStr, StringConstraints, model_validator
+from pydantic_core import PydanticCustomError
+
+from src.password_policy import password_problem
 
 Username = Annotated[
     str,
@@ -9,14 +12,20 @@ Username = Annotated[
         strip_whitespace=True, min_length=3, max_length=32, pattern=r"^[A-Za-z0-9_-]+$"
     ),
 ]
-# Pas de strip sur le mot de passe : les espaces font partie du secret.
-NewPassword = Annotated[str, StringConstraints(min_length=8, max_length=128)]
 
 
 class RegisterRequest(BaseModel):
     username: Username
     email: EmailStr
-    password: NewPassword
+    # Pas de strip sur le mot de passe : les espaces font partie du secret.
+    password: str
+
+    @model_validator(mode="after")
+    def check_password(self) -> "RegisterRequest":
+        problem = password_problem(self.password, self.username, self.email)
+        if problem:
+            raise PydanticCustomError("weak_password", "{problem}", {"problem": problem})
+        return self
 
 
 class LoginRequest(BaseModel):
@@ -31,3 +40,11 @@ class UserOut(BaseModel):
     username: str
     email: str
     created_at: datetime
+
+
+class SessionOut(BaseModel):
+    user: UserOut | None = None
+    # Secondes avant expiration : le site renouvelle la session juste avant.
+    expires_in: int = 0
+    # Un autre onglet vient de renouveler la session : il suffit de redemander.
+    retry: bool = False

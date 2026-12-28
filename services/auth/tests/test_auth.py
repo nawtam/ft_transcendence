@@ -113,3 +113,35 @@ def test_me_rejects_garbage_token(client: TestClient) -> None:
 def test_health(client: TestClient) -> None:
     assert client.get("/health").json() == {"status": "ok"}
     assert client.get("/health/ready").json() == {"status": "ok"}
+
+
+def test_session_never_answers_401(client: TestClient) -> None:
+    # Visiteur : une réponse normale, sinon la console du navigateur affiche une erreur.
+    r = client.post("/auth/session")
+    assert r.status_code == 200
+    assert r.json() == {"user": None, "expires_in": 0, "retry": False}
+
+    register(client)
+    opened = client.post("/auth/session").json()
+    assert opened["user"]["username"] == "Nawel"
+    assert 0 < opened["expires_in"] <= 15 * 60
+
+
+def test_session_renews_an_expired_access_token(client: TestClient) -> None:
+    register(client)
+    old_refresh = client.cookies[REFRESH_COOKIE_NAME]
+    client.cookies.delete(ACCESS_COOKIE_NAME)
+
+    r = client.post("/auth/session")
+    assert r.json()["user"]["username"] == "Nawel"
+    assert client.cookies[REFRESH_COOKIE_NAME] != old_refresh
+    assert client.get("/auth/me").status_code == 200
+
+
+def test_session_clears_a_bad_refresh_token(client: TestClient) -> None:
+    client.cookies.set(REFRESH_COOKIE_NAME, "inconnu")
+    r = client.post("/auth/session")
+    assert r.status_code == 200
+    assert r.json()["user"] is None
+    assert REFRESH_COOKIE_NAME in r.headers["set-cookie"]
+

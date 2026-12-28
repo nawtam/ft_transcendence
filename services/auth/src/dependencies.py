@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from src.config import Settings, get_settings
 from src.db.models import User
+from src.rate_limit import AuthLimits
 from src.security import ACCESS_COOKIE_NAME, decode_access_token
 
 
@@ -49,3 +50,17 @@ def get_current_user(request: Request, db: DbSession) -> User:
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def get_client_address(request: Request) -> str:
+    """Adresse du joueur. X-Real-IP est écrit par le gateway, seul à joindre ce service."""
+    direct = request.client.host if request.client else "inconnue"
+    return request.headers.get("x-real-ip") or direct
+
+
+def get_limits(request: Request) -> AuthLimits:
+    return request.app.state.limits
+
+
+ClientAddress = Annotated[str, Depends(get_client_address)]
+Limits = Annotated[AuthLimits, Depends(get_limits)]
