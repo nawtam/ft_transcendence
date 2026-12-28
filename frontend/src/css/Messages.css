@@ -1,0 +1,235 @@
+.messagerie__titre {
+  margin: 0 0 1.5rem;
+}
+
+.messagerie__cadre {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  height: clamp(420px, calc(100vh - var(--hauteur-header) - 190px), 760px);
+  overflow: hidden;
+}
+
+/* ===================== Liste des conversations ===================== */
+.messagerie__liste {
+  overflow-y: auto;
+  border-right: 1px solid var(--gold-25);
+  scrollbar-width: thin;
+  scrollbar-color: var(--gold-30) transparent;
+}
+
+.messagerie__liste .etat-vide a {
+  color: var(--color-gold);
+}
+
+.messagerie__separateur {
+  padding: 1.1rem 1.1rem 0.4rem;
+  border-top: 1px solid var(--gold-15);
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+}
+
+.conversation {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.8rem 1.1rem;
+  color: var(--color-text);
+  text-decoration: none;
+  transition: background-color 0.2s ease;
+}
+
+.conversation:hover {
+  background-color: var(--gold-10);
+}
+
+.conversation:focus-visible {
+  outline-offset: -3px;
+}
+
+.conversation--active {
+  background-color: var(--gold-15);
+}
+
+.conversation__corps {
+  flex: 1;
+  min-width: 0;
+}
+
+.conversation__ligne {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.conversation__pseudo {
+  font-family: var(--font-display);
+  font-size: 1rem;
+}
+
+.conversation__date {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+  font-size: 0.88rem;
+}
+
+.conversation__apercu {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conversation__apercu--non-lu {
+  color: var(--color-text);
+}
+
+.conversation__ligne .compteur {
+  flex-shrink: 0;
+  align-self: center;
+}
+
+/* ===================== Fil ===================== */
+.messagerie__vide {
+  display: grid;
+  place-items: center;
+}
+
+.fil {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.fil__entete {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.8rem 1.25rem;
+  border-bottom: 1px solid var(--gold-25);
+}
+
+.fil__retour {
+  display: none;
+}
+
+.fil__messages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 0;
+  padding: 1.25rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--gold-30) transparent;
+}
+
+/* Les premiers messages se posent en bas du fil. */
+.fil__messages > :first-child {
+  margin-top: auto;
+}
+
+.fil__jour {
+  margin: 0.75rem 0 0.25rem;
+  text-align: center;
+  color: var(--color-text-muted);
+  font-size: 0.92rem;
+}
+
+.fil__jour::first-letter {
+  text-transform: uppercase;
+}
+
+.bulle {
+  align-self: flex-start;
+  max-width: min(78%, 480px);
+  padding: 0.55rem 0.9rem 0.4rem;
+  border: 1px solid var(--gold-15);
+  border-radius: 10px 10px 10px 2px;
+  background-color: var(--color-bg-elevated);
+}
+
+.bulle--moi {
+  align-self: flex-end;
+  border-color: var(--gold-40);
+  border-radius: 10px 10px 2px;
+  background-color: var(--gold-15);
+}
+
+.bulle__texte {
+  font-size: 1.08rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.bulle__heure {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: 0.82rem;
+  text-align: right;
+}
+
+.fil__saisie {
+  display: flex;
+  gap: 0.6rem;
+  padding: 0.9rem 1.25rem;
+  border-top: 1px solid var(--gold-25);
+}
+
+.fil__erreur {
+  padding: 0 1.25rem 0.6rem;
+}
+
+.fil__ferme {
+  padding: 1.1rem 1.25rem;
+  border-top: 1px solid var(--gold-25);
+  color: var(--color-text-muted);
+  font-style: italic;
+  text-align: center;
+}
+
+/* Sur mobile : la liste, ou le fil, jamais les deux. */
+@media (max-width: 860px) {
+  .messagerie {
+    padding-bottom: 1.5rem;
+  }
+
+  .messagerie__cadre {
+    grid-template-columns: minmax(0, 1fr);
+    height: calc(100dvh - var(--hauteur-header) - var(--hauteur-barre-mobile) - 120px);
+  }
+
+  .messagerie__liste {
+    border-right: none;
+  }
+
+  .messagerie__vide,
+  .messagerie--fil-ouvert .messagerie__liste,
+  .messagerie--fil-ouvert .messagerie__titre {
+    display: none;
+  }
+
+  .messagerie--fil-ouvert .messagerie__vide {
+    display: grid;
+  }
+
+  .messagerie--fil-ouvert {
+    padding-top: 1rem;
+  }
+
+  .messagerie--fil-ouvert .messagerie__cadre {
+    height: calc(100dvh - var(--hauteur-header) - var(--hauteur-barre-mobile) - 32px);
+  }
+
+  .fil__retour {
+    display: inline-grid;
+    margin-left: -0.6rem;
+  }
+
+  .fil__entete,
+  .fil__saisie {
+    padding-inline: 0.9rem;
+  }
+}

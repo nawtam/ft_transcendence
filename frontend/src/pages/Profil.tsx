@@ -1,228 +1,289 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { envoyerApi, messageErreur } from '../connexion/api';
-import { useJoueur, type PartieJouee } from '../context/JoueurContext';
-import { modeLabels, type GameMode } from '../context/multi/games';
-import { defisDe, succesDe, type Defi } from '../context/progression';
-import Avatar, { nomEmbleme } from '../composants/Avatar';
-import EnteteProfil from '../composants/EnteteProfil';
-import Header from '../composants/Header';
-import ListeSauvegardes, { duree } from '../composants/ListeSauvegardes';
-import Modale from '../composants/Modale';
-import '../css/profil/refs.css';
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { Ban, Mail, Settings, UserMinus, UserPlus } from 'lucide-react';
+import { getHistorique, getProfil, getSucces } from '../back/joueurs';
+import type { PartieTerminee, ProfilJoueur, Succes } from '../back/types';
+import Avatar from '../composants/Avatar';
+import { labelsPresence } from '../composants/LigneJoueur';
+import ListeSucces from '../composants/ListeSucces';
+import ModaleConfirmation from '../composants/ModaleConfirmation';
+import Onglets from '../composants/Onglets';
+import { useJoueurConnecte } from '../context/JoueurContext';
+import { modeLabels } from '../context/multi/games';
+import { universes } from '../context/multi/universe';
+import { useSocial } from '../context/SocialContext';
+import { dateCourte, duree, moisAnnee } from '../utils/dates';
+import { labelsResultat } from '../utils/resultats';
+import { useTitrePage } from '../utils/useTitrePage';
 import '../css/profil/page.css';
 import '../css/profil/banner.css';
-import '../css/profil/solo.css';
 import '../css/profil/multi.css';
-import '../css/profil/succes.css';
-import '../css/profil/quetes.css';
 
-type Onglet = 'perso' | 'multi' | 'succes' | 'quetes';
-const ONGLETS: [Onglet, string][] = [['perso', 'Solo'], ['multi', 'Multijoueur'], ['succes', 'Succès'], ['quetes', 'Quêtes']];
-const CATEGORIES = ['Tous', 'Aventure', 'Multijoueur', 'Maîtrise'];
+interface Donnees {
+  profil: ProfilJoueur;
+  historique: PartieTerminee[];
+  succes: Succes[];
+}
 
-function GroupeQuetes({ titre, defis }: { titre: string; defis: Defi[] }) {
+// /profil : le mien. /profil/:pseudo : celui d'un autre joueur.
+export default function Profil() {
+  const moi = useJoueurConnecte();
+  const pseudo = useParams<{ pseudo: string }>().pseudo ?? moi.pseudo;
+  const cestMoi = pseudo.toLowerCase() === moi.pseudo.toLowerCase();
+  useTitrePage(cestMoi ? 'Mon profil' : pseudo);
+
+  // undefined = chargement, null = joueur inconnu
+  const [donnees, setDonnees] = useState<Donnees | null | undefined>(undefined);
+  const [erreur, setErreur] = useState('');
+  const [onglet, setOnglet] = useState<'parcours' | 'succes'>('parcours');
+
+  useEffect(() => {
+    let annule = false;
+    setDonnees(undefined);
+    setErreur('');
+    setOnglet('parcours');
+    Promise.all([getProfil(pseudo), getHistorique(pseudo), getSucces(pseudo)])
+      .then(([profil, historique, succes]) => {
+        if (!annule) setDonnees(profil && { profil, historique, succes });
+      })
+      .catch(() => {
+        if (!annule) setErreur('Impossible de charger ce profil.');
+      });
+    return () => {
+      annule = true;
+    };
+  }, [pseudo]);
+
+  if (erreur) return <p className="page-contenu etat-vide">{erreur}</p>;
+  if (donnees === undefined) return null;
+  if (donnees === null) {
+    return (
+      <main className="page-contenu etat-vide">
+        <p>Aucun joueur ne s'appelle « {pseudo} ».</p>
+        <Link to="/amis" className="lien-retour">
+          Retour à tes amis
+        </Link>
+      </main>
+    );
+  }
+
+  const { profil, historique, succes } = donnees;
+  const nombreDebloques = succes.filter((s) => s.debloque).length;
+
   return (
-    <div className="groupe-quetes">
-      <h3 className="titre-groupe-quetes">{titre}</h3>
-      <ul className="liste-quetes">
-        {defis.map((d) => (
-          <li key={d.id} className={`quete-carte ${d.actuel >= d.but ? 'terminee' : ''}`}>
-            <div className="quete-entete">
-              <div className="quete-texte">
-                <p className="quete-nom">{d.nom}</p>
-                <p className="quete-desc">{d.description}</p>
-              </div>
-            </div>
-            <div className="quete-progression">
-              <div className="quete-progression-barre-fond">
-                <div className="quete-progression-barre" style={{ width: `${(d.actuel / d.but) * 100}%` }}></div>
-              </div>
-              <span className="quete-progression-texte">{d.actuel} / {d.but}</span>
-              {d.actuel >= d.but && <span className="quete-terminee-icone"></span>}
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <main className="page-contenu">
+      <div className="box-main">
+        <header className="banniere">
+          <Avatar pseudo={profil.pseudo} taille={96} presence={cestMoi ? undefined : profil.presence} />
+          <div className="banniere__infos">
+            <h1 className="banniere__pseudo">{profil.pseudo}</h1>
+            <span className="banniere__titre">{profil.titre}</span>
+            <p className="banniere__details">
+              {!cestMoi && `${labelsPresence[profil.presence]} · `}
+              {profil.nombreAmis} {profil.nombreAmis > 1 ? 'amis' : 'ami'}
+              {profil.inscritLe && ` · Inscription en ${moisAnnee(profil.inscritLe)}`}
+            </p>
+          </div>
+          <div className="banniere__actions">
+            {cestMoi ? (
+              <Link to="/parametres" className="bouton">
+                <Settings size={16} />
+                Modifier
+              </Link>
+            ) : (
+              <ActionsRelation profil={profil} />
+            )}
+          </div>
+        </header>
+
+        <Onglets
+          label="Profil"
+          actif={onglet}
+          onChanger={setOnglet}
+          onglets={[
+            { valeur: 'parcours', label: 'Parcours' },
+            {
+              valeur: 'succes',
+              label: (
+                <>
+                  Succès <span className="onglets__compte">{nombreDebloques}/{succes.length}</span>
+                </>
+              ),
+            },
+          ]}
+        />
+
+        <div className="zone-contenu">
+          {onglet === 'parcours' ? (
+            <Parcours profil={profil} historique={historique} />
+          ) : (
+            <ListeSucces succes={succes} />
+          )}
+        </div>
+      </div>
+    </main>
   );
 }
 
-function Bilan({ parties }: { parties: PartieJouee[] }) {
-  const victoires = parties.filter((p) => p.resultat === 'victoire').length;
-  const secondes = parties.reduce((total, p) => total + p.secondes, 0);
+function Parcours({ profil, historique }: { profil: ProfilJoueur; historique: PartieTerminee[] }) {
+  const { parties, victoires, defaites, dureeSec } = profil.statistiques;
+
   return (
     <div className="stat-multi">
-      <div className="palmares">
+      <section className="palmares" aria-label="Palmarès">
         <h2>Palmarès</h2>
-        <div className="victoires"><strong>{victoires}</strong><span>Victoires</span></div>
-        <div className="Defaites"><strong>{parties.length - victoires}</strong><span>Défaites</span></div>
-        <div className="heures-de-jeu"><strong>{duree(secondes)}</strong><span>De jeu</span></div>
-      </div>
-      <section className="Historique">
-        <h2 className="title-historique">Historique</h2>
-        {parties.length === 0 && <p className="profil-vide">Aucune partie terminée pour l’instant.</p>}
-        <ul className="multi-historique">
-          {parties.map((p) => (
-            <li key={`${p.gameId}-${p.date}`} className="multi-partie">
-              <span className="multi-univers">{p.personnage ?? 'Aventurier'}</span>
-              <span className="p-perso">
-                {new Date(p.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })} · {duree(p.secondes)}
-                {p.compagnons.length > 0 && ` · avec ${p.compagnons.join(', ')}`}
-              </span>
-              <span className="p-mode">{modeLabels[p.mode as GameMode] ?? p.mode} · +{p.xp} XP</span>
-              <span className={`multi-resultat ${p.resultat === 'victoire' ? 'Victoire' : 'Défaite'}`}>
-                {p.resultat === 'victoire' ? 'Victoire' : 'Défaite'}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <div className="palmares__case">
+          <strong>{parties}</strong>
+          <span>Parties</span>
+        </div>
+        <div className="palmares__case palmares__case--victoires">
+          <strong>{victoires}</strong>
+          <span>{victoires > 1 ? 'Victoires' : 'Victoire'}</span>
+        </div>
+        <div className="palmares__case palmares__case--defaites">
+          <strong>{defaites}</strong>
+          <span>{defaites > 1 ? 'Défaites' : 'Défaite'}</span>
+        </div>
+        <div className="palmares__case">
+          <strong>{duree(dureeSec)}</strong>
+          <span>De jeu</span>
+        </div>
+      </section>
+
+      <section className="historique">
+        <h2 className="panneau__titre">Dernières parties</h2>
+        {historique.length === 0 ? (
+          <p className="etat-vide">Aucune partie récente à afficher.</p>
+        ) : (
+          <ul className="multi-historique">
+            {historique.map((partie) => {
+              const participant = partie.participants.find((p) => p.joueur.id === profil.id);
+              const resultat = participant?.resultat ?? partie.resultat;
+              return (
+                <li key={partie.id}>
+                  <Link to={`/historique/${partie.id}`} className="multi-partie">
+                    <span className="multi-partie__corps">
+                      <span className="multi-partie__titre">{partie.titre}</span>
+                      <span className="multi-partie__details">
+                        {universes[partie.universeId].nom} · {modeLabels[partie.mode]}
+                        {participant && ` · ${participant.personnage}`}
+                      </span>
+                    </span>
+                    <span className="multi-partie__date">{dateCourte(partie.joueLe)}</span>
+                    <span className={`multi-resultat multi-resultat--${resultat}`}>
+                      {labelsResultat[resultat]}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
     </div>
   );
 }
 
-function Profil() {
-  const { profil, rafraichir } = useJoueur();
-  const [ongletActif, setOngletActif] = useState<Onglet>('perso');
-  const [categorieActive, setCategorieActive] = useState('Tous');
-  const [seulementADebloquer, setSeulementADebloquer] = useState(false);
-  const [choixAvatar, setChoixAvatar] = useState(false);
+function ActionsRelation({ profil }: { profil: ProfilJoueur }) {
+  const social = useSocial();
   const [erreur, setErreur] = useState('');
+  const [confirmation, setConfirmation] = useState<'retirer' | 'bloquer' | null>(null);
 
-  const changerAvatar = async (avatar: string) => {
+  const estAmi = social.amis.some((ami) => ami.id === profil.id);
+  const estBloque = social.bloques.some((joueur) => joueur.id === profil.id);
+  const demande = social.demandes.find((d) => d.joueur.id === profil.id);
+
+  const agir = (action: () => Promise<unknown>) => async () => {
     setErreur('');
     try {
-      await envoyerApi('/me/avatar', { avatar });
-      await rafraichir();
-      setChoixAvatar(false);
+      await action();
     } catch (err) {
-      setErreur(messageErreur(err));
+      setErreur(err instanceof Error ? err.message : 'Action impossible.');
     }
   };
 
-  const contenu = () => {
-    if (!profil) {
-      return (
-        <p className="profil-vide">
-          Le profil n’a pas pu être lu. <button type="button" className="companions-lien" onClick={rafraichir}>Réessayer</button>
-        </p>
-      );
-    }
-    if (ongletActif === 'perso') {
-      return (
-        <>
-          <Bilan parties={profil.historique.filter((p) => p.mode === 'solo')} />
-          <section className="Historique profil-sauvegardes">
-            <h2 className="title-historique">Sauvegardes</h2>
-            <ListeSauvegardes solo />
-          </section>
-        </>
-      );
-    }
-    if (ongletActif === 'multi') return <Bilan parties={profil.historique.filter((p) => p.mode !== 'solo')} />;
-    if (ongletActif === 'quetes') {
-      const defis = defisDe(profil);
-      return (
-        <div className="contenu-quetes">
-          <div className="quetes-header">
-            <h2>Quêtes &amp; défis</h2>
-            <span className="quetes-reset">Les défis repartent à zéro chaque jour et chaque lundi</span>
-          </div>
-          <GroupeQuetes titre="Défis journaliers" defis={defis.journaliers} />
-          <GroupeQuetes titre="Défis hebdomadaires" defis={defis.hebdomadaires} />
-        </div>
-      );
-    }
-    const succes = succesDe(profil);
-    const nbDebloques = succes.filter((s) => s.actuel >= s.but).length;
-    const visibles = succes.filter(
-      (s) => (categorieActive === 'Tous' || s.categorie === categorieActive) && (!seulementADebloquer || s.actuel < s.but),
-    );
+  if (estBloque) {
     return (
-      <div className="contenu-succes">
-        <div className="succes-header">
-          <h2>Succès</h2>
-          <span className="succes-compteur">{nbDebloques} / {succes.length} débloqués</span>
-        </div>
-        <div className="succes-barre-fond">
-          <div className="succes-barre" style={{ width: `${(nbDebloques / succes.length) * 100}%` }}></div>
-        </div>
-        <div className="succes-filtres">
-          {CATEGORIES.map((cat) => (
-            <button key={cat} type="button" className={`succes-filtre ${categorieActive === cat ? 'actif' : ''}`} onClick={() => setCategorieActive(cat)}>
-              {cat}
-            </button>
-          ))}
-          <button type="button" className={`succes-toggle ${seulementADebloquer ? 'actif' : ''}`} aria-pressed={seulementADebloquer} onClick={() => setSeulementADebloquer(!seulementADebloquer)}>
-            À débloquer
-          </button>
-        </div>
-        <ul className="succes-grille">
-          {visibles.map((s) => {
-            const debloque = s.actuel >= s.but;
-            return (
-              <li key={s.id} className={`succes-carte ${debloque ? 'debloque' : 'verrouille'}`}>
-                <span className="succes-etat"></span>
-                <div className="succes-infos">
-                  <p className="succes-titre">{s.titre} <span className={`succes-rarete ${s.rarete}`}>{s.rarete}</span></p>
-                  <p className="succes-desc">{s.description}</p>
-                  {!debloque && (
-                    <div className="succes-progression">
-                      <div className="succes-progression-barre-fond">
-                        <div className="succes-progression-barre" style={{ width: `${(s.actuel / s.but) * 100}%` }}></div>
-                      </div>
-                      <span className="succes-progression-texte">{s.actuel} / {s.but}</span>
-                    </div>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+      <button type="button" className="bouton" onClick={agir(() => social.debloquerJoueur(profil.id))}>
+        Débloquer
+      </button>
     );
-  };
+  }
 
   return (
-    <div>
-      <Header />
-      <div className="p-page">
-        <Link to="/" className="btn-retour">← Retour</Link>
-        <main className="box-main">
-          <EnteteProfil surAvatar={() => setChoixAvatar(true)} />
-          <div className="barre-onglets" role="tablist">
-            {ONGLETS.map(([cle, nom]) => (
-              <button
-                key={cle}
-                type="button"
-                role="tab"
-                aria-selected={ongletActif === cle}
-                className={`section-${cle}${ongletActif === cle ? ' onglet-actif' : ''}`}
-                onClick={() => setOngletActif(cle)}
-              >
-                {nom}
-              </button>
-            ))}
-          </div>
-          <div className="zone-contenu">{contenu()}</div>
-        </main>
-      </div>
-
-      {choixAvatar && profil && (
-        <Modale titre="Choisir un emblème" onFermer={() => setChoixAvatar(false)}>
-          {erreur && <p className="modale__erreur" role="alert">{erreur}</p>}
-          <div className="choix-embleme">
-            {profil.avatars.map((cle) => (
-              <button key={cle} type="button" aria-pressed={profil.avatar === cle} aria-label={nomEmbleme(cle)} title={nomEmbleme(cle)} onClick={() => changerAvatar(cle)}>
-                <Avatar pseudo={cle} embleme={cle} taille={60} />
-              </button>
-            ))}
-          </div>
-        </Modale>
+    <>
+      {estAmi && (
+        <>
+          <Link to={`/messages/${profil.pseudo}`} className="bouton bouton--plein">
+            <Mail size={16} />
+            Écrire
+          </Link>
+          <button
+            type="button"
+            className="bouton-icone"
+            aria-label={`Retirer ${profil.pseudo} de tes amis`}
+            title="Retirer de tes amis"
+            onClick={() => setConfirmation('retirer')}
+          >
+            <UserMinus size={18} />
+          </button>
+        </>
       )}
-    </div>
+      {!estAmi && !demande && (
+        <button
+          type="button"
+          className="bouton bouton--plein"
+          onClick={agir(() => social.envoyerDemande(profil.pseudo))}
+        >
+          <UserPlus size={16} />
+          Ajouter en ami
+        </button>
+      )}
+      {demande?.sens === 'recue' && (
+        <button
+          type="button"
+          className="bouton bouton--plein"
+          onClick={agir(() => social.accepterDemande(demande.id))}
+        >
+          Accepter sa demande
+        </button>
+      )}
+      {demande?.sens === 'envoyee' && (
+        <button type="button" className="bouton" onClick={agir(() => social.supprimerDemande(demande.id))}>
+          Annuler la demande
+        </button>
+      )}
+      <button
+        type="button"
+        className="bouton-icone bouton-icone--danger"
+        aria-label={`Bloquer ${profil.pseudo}`}
+        title="Bloquer"
+        onClick={() => setConfirmation('bloquer')}
+      >
+        <Ban size={18} />
+      </button>
+      {erreur && <p className="message-erreur">{erreur}</p>}
+
+      {confirmation === 'retirer' && (
+        <ModaleConfirmation
+          titre="Retirer un ami"
+          action="Retirer"
+          onConfirmer={() => social.retirerAmi(profil.id)}
+          onFermer={() => setConfirmation(null)}
+        >
+          {profil.pseudo} ne sera plus dans ta liste. Il faudra une nouvelle demande pour redevenir amis.
+        </ModaleConfirmation>
+      )}
+      {confirmation === 'bloquer' && (
+        <ModaleConfirmation
+          titre="Bloquer un joueur"
+          action="Bloquer"
+          onConfirmer={() => social.bloquerJoueur(profil.id)}
+          onFermer={() => setConfirmation(null)}
+        >
+          {profil.pseudo} ne pourra plus t'écrire ni t'inviter{estAmi ? ', et sera retiré de tes amis' : ''}.
+        </ModaleConfirmation>
+      )}
+    </>
   );
 }
-
-export default Profil;

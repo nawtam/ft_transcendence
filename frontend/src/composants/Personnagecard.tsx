@@ -1,15 +1,21 @@
-import type { Personnage } from '../connexion/contenu';
-import Illustration from './Illustration';
+import type { Personnage } from '../context/multi/Personnages';
 import '../css/multi/Personnagecard.css';
 
 interface PersonnageCardProps {
   personnage: Personnage;
   selectionne: boolean;
-  pris?: boolean;
+  pris: boolean;
+  verrouille?: boolean;
   onSelectionner: () => void;
 }
 
-export default function PersonnageCard({ personnage, selectionne, pris = false, onSelectionner }: PersonnageCardProps) {
+export default function PersonnageCard({
+  personnage,
+  selectionne,
+  pris,
+  verrouille = false,
+  onSelectionner,
+}: PersonnageCardProps) {
   return (
     <button
       type="button"
@@ -17,11 +23,16 @@ export default function PersonnageCard({ personnage, selectionne, pris = false, 
         pris ? 'carte-personnage--pris' : ''
       }`}
       onClick={onSelectionner}
-      disabled={pris}
+      disabled={pris || verrouille}
       aria-pressed={selectionne}
     >
+      {/* L'initiale reste visible tant que le portrait n'existe pas dans assets/. */}
       <span className="carte-personnage__portrait">
-        <Illustration buste genre="heros" modele={personnage.classe} nom={personnage.nom} asset={personnage.asset} />
+        {personnage.nom.split(' ').at(-1)?.charAt(0)}
+        <span
+          className="carte-personnage__image"
+          style={{ backgroundImage: `url(${personnage.asset})` }}
+        />
       </span>
       <span className="carte-personnage__nom">{personnage.nom}</span>
       <span className="carte-personnage__classe">{personnage.classe}</span>

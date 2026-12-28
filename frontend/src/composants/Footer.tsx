@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import '../css/Footer.css'
 
-// Pied de page affiché sur toutes les pages : accès aux textes légaux.
+// Pied de page 
 function Footer() {
   return (
     <footer className="site-footer">

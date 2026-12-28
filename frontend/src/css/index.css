@@ -1,4 +1,6 @@
 :root {
+  /* Cases à cocher, listes et barres de défilement natives en version sombre */
+  color-scheme: dark;
   --color-bg: #140d08;
   --color-bg-elevated: #1f1610;
   --color-gold: #d9a84e;
@@ -33,6 +35,15 @@
   --parchment-10: oklch(0.92 0.04 85 / 0.10);
   --parchment-40: oklch(0.92 0.04 85 / 0.40);
   --color-success: #4cae6e;
+  --success-15: rgba(76, 174, 110, 0.15);
+  --success-50: rgba(76, 174, 110, 0.50);
+  --color-danger: #e0705a;
+  --danger-15: rgba(224, 112, 90, 0.15);
+  --danger-50: rgba(224, 112, 90, 0.50);
+
+  --hauteur-header: 72px;
+  /* Barre de navigation du bas, sur mobile uniquement (voir Header.css) */
+  --hauteur-barre-mobile: 0px;
 
   --bg-60: rgba(20, 13, 8, 0.60);
   --bg-82: rgba(20, 13, 8, 0.82);
@@ -54,4 +65,48 @@ body {
     radial-gradient(ellipse at 80% 90%, oklch(0.25 0.12 290 / 0.25), transparent 60%),
     radial-gradient(ellipse at 50% 50%, oklch(0.18 0.03 40), oklch(0.1 0.015 40));
   background-attachment: fixed;
+}
+
+#root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Place pour la barre de navigation du bas, quand elle est affichée. */
+#root:has(.navigation) {
+  padding-bottom: var(--hauteur-barre-mobile);
+}
+
+/* Le contenu pousse le pied de page en bas de l'écran. */
+.contenu-app {
+  flex: 1;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-gold-bright);
+  outline-offset: 2px;
+}
+
+@media (max-width: 860px) {
+  :root {
+    --hauteur-header: 60px;
+    --hauteur-barre-mobile: 62px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

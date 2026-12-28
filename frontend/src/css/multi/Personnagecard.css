@@ -1,4 +1,5 @@
 .carte-personnage {
+  color: inherit;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -27,49 +28,44 @@
 }
 
 .carte-personnage__portrait {
-  width: 56px;
-  height: 56px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
   border-radius: 50%;
   background-color: rgba(0, 0, 0, 0.4);
+  border: 1px solid var(--bordure-carte);
+  color: var(--or);
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+}
+
+.carte-personnage__image {
+  position: absolute;
+  inset: 0;
   background-size: cover;
   background-position: center;
-  border: 1px solid var(--bordure-carte);
 }
 
 .carte-personnage__nom {
-  font-family: 'Cinzel', 'Cormorant Garamond', serif;
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
+  font-family: var(--font-display);
+  font-size: 0.95rem;
   color: var(--or-clair);
 }
 
 .carte-personnage__classe {
-  font-size: 0.72rem;
+  font-size: 0.95rem;
   color: var(--texte-attenue);
 }
 
 .carte-personnage__pris-label {
-  font-size: 0.62rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.9rem;
+  font-style: italic;
   color: var(--texte-attenue);
 }
 
-.carte-personnage {
-  color: inherit;
-  font-family: inherit;
-}
-.carte-personnage__portrait {
-  width: 84px;
-  height: 84px;
-  overflow: hidden;
-}
-/* Le portrait rond cadre le buste, pas les bottes. */
-.carte-personnage__portrait svg.illustration {
-  padding: 0;
-  border-radius: 0;
-}
-.carte-personnage__classe {
-  font-size: 0.9rem;
+.carte-personnage:disabled {
+  cursor: default;
 }

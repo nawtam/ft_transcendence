@@ -1,8 +1,3 @@
-/* Si "Cinzel" et "Cormorant Garamond" ne sont pas déjà chargées globalement
-   (par ex. dans index.css ou hub.css), décommenter la ligne suivante :
-   @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=Cormorant+Garamond:wght@400;500&display=swap');
-*/
-
 .page-univers {
   /* Jetons partagés avec PartieCard.css : les variables CSS traversent le DOM,
      pas les fichiers, donc PartieCard (rendu à l'intérieur de .page-univers)
@@ -21,9 +16,9 @@
   --rayon: 10px;
 
   position: relative;
-  min-height: 100vh;
+  min-height: calc(100vh - var(--hauteur-header));
   color: var(--texte-clair);
-  font-family: 'Cormorant Garamond', 'EB Garamond', Georgia, serif;
+  font-family: var(--font-body);
   background-color: #0d0a08;
   background-image:
     linear-gradient(180deg, rgba(8, 6, 5, 0.94) 0%, rgba(8, 6, 5, 0.86) 28%, rgba(8, 6, 5, 0.55) 62%, rgba(8, 6, 5, 0.25) 100%),
@@ -33,34 +28,10 @@
   background-repeat: no-repeat;
 }
 
-.page-univers--introuvable {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  background-color: #0d0a08;
-}
-
 .page-univers__contenu {
   max-width: 1100px;
   margin: 0 auto;
   padding: 32px 40px 80px;
-}
-
-.page-univers__retour {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--or);
-  text-decoration: none;
-  font-size: 0.85rem;
-  letter-spacing: 0.03em;
-  margin-bottom: 28px;
-  transition: color 0.15s ease;
-}
-.page-univers__retour:hover {
-  color: #fff;
 }
 
 .page-univers__entete {
@@ -73,7 +44,7 @@
 }
 
 .page-univers__label {
-  font-family: 'Cinzel', 'Cormorant Garamond', serif;
+  font-family: var(--font-display);
   font-size: 0.72rem;
   letter-spacing: 0.35em;
   text-transform: uppercase;
@@ -82,58 +53,25 @@
 }
 
 .page-univers__titre {
-  font-family: 'Cinzel', 'Cormorant Garamond', serif;
+  font-family: var(--font-display);
   font-size: 2.6rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  line-height: 1.15;
   color: var(--or);
   margin: 0 0 10px;
 }
 
 .page-univers__sous-titre {
   color: var(--texte-attenue);
-  font-size: 0.95rem;
+  font-size: 1.05rem;
   margin: 0;
 }
 
 .page-univers__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
-  flex-shrink: 0;
-}
-
-.bouton-creer,
-.bouton-rejoindre-code {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 18px;
-  border-radius: 6px;
-  background: transparent;
-  font-family: inherit;
-  font-size: 0.8rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background-color 0.15s ease;
-}
-
-.bouton-creer {
-  border: 1px solid var(--or);
-  color: var(--or-clair);
-}
-.bouton-creer:hover {
-  background-color: rgba(202, 161, 83, 0.12);
-}
-
-.bouton-rejoindre-code {
-  border: 1px solid var(--violet);
-  color: var(--violet);
-}
-.bouton-rejoindre-code:hover {
-  background-color: rgba(155, 131, 224, 0.12);
 }
 
 .page-univers__filtres {
@@ -150,15 +88,23 @@
   border-radius: 999px;
   color: var(--texte-attenue);
   font-family: inherit;
-  font-size: 0.78rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  padding: 8px 16px;
+  font-size: 1rem;
+  padding: 7px 16px;
   cursor: pointer;
   transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
 }
-.filtre-mode:hover {
+.filtre-mode:hover:not(:disabled) {
   color: var(--texte-clair);
+}
+.filtre-mode:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.filtre-mode__bientot {
+  margin-left: 8px;
+  font-size: 0.85rem;
+  font-style: italic;
+  color: var(--or);
 }
 .filtre-mode--actif {
   background-color: rgba(202, 161, 83, 0.15);
@@ -172,33 +118,18 @@
   gap: 20px;
 }
 
-.page-univers__vide {
-  color: var(--texte-attenue);
-  font-style: italic;
-  text-align: center;
-  padding: 40px 0;
+.page-univers__erreur {
+  margin-bottom: 20px;
 }
 
 @media (max-width: 720px) {
   .page-univers__contenu {
-    padding: 24px 20px 60px;
+    padding: 24px 16px 60px;
   }
   .page-univers__grille {
     grid-template-columns: 1fr;
   }
   .page-univers__titre {
     font-size: 2rem;
-  }
-}
-@media (max-width: 600px) {
-  .page-univers__actions {
-    flex-wrap: wrap;
-  }
-}
-
-@media (max-width: 600px) {
-  .page-univers__actions {
-    flex-shrink: 1;
-    width: 100%;
   }
 }

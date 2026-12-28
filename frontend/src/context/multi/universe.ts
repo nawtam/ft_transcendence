@@ -1,3 +1,4 @@
+import type { GameMode } from './games';
 import fantastiqueImg from '../../assets/univers/cover/fantastique.jpg';
 import medievalImg from '../../assets/univers/cover/medieval.jpg';
 import cyberpunkImg from '../../assets/univers/cover/cyberpunk.jpg';
@@ -24,7 +25,9 @@ export interface Universe {
   description: string;
   cover: string;
   disponible: boolean;
-  joueursEnLigne: number | null;
+  // Modes jouables aujourd'hui (game_modes dans universe.json). Les autres
+  // s'affichent « Bientôt ».
+  modes: GameMode[];
   // Phrase d'ambiance affichée en haut du lobby, sous le nom de l'univers.
   ambiance: string;
 }
@@ -35,8 +38,8 @@ export const universes: Record<UniverseId, Universe> = {
     nom: 'Fantastique',
     description: 'Magie, dragons et royaumes enchantés.',
     cover: fantastiqueImg,
-    disponible: true,
-    joueursEnLigne: 148,
+    disponible: false,
+    modes: [],
     ambiance: 'Le vent porte une odeur de magie et de poussière d\'étoiles.',
   },
   medieval: {
@@ -45,7 +48,7 @@ export const universes: Record<UniverseId, Universe> = {
     description: 'Chevaliers, châteaux et intrigues royales.',
     cover: medievalImg,
     disponible: true,
-    joueursEnLigne: 96,
+    modes: ['cooperatif'],
     ambiance: 'Les torches crépitent le long des bannières. Un héraut attend votre serment.',
   },
   cyberpunk: {
@@ -53,8 +56,8 @@ export const universes: Record<UniverseId, Universe> = {
     nom: 'Cyberpunk',
     description: 'Néons, hackers et corporations obscures.',
     cover: cyberpunkImg,
-    disponible: true,
-    joueursEnLigne: 114,
+    disponible: false,
+    modes: [],
     ambiance: 'La pluie efface les néons. Le réseau, lui, ne dort jamais.',
   },
   pirate: {
@@ -62,8 +65,8 @@ export const universes: Record<UniverseId, Universe> = {
     nom: 'Pirate',
     description: 'Voiles noires, trésors et mers déchaînées.',
     cover: pirateImg,
-    disponible: true,
-    joueursEnLigne: 67,
+    disponible: false,
+    modes: [],
     ambiance: 'Le vent tourne, les voiles se tendent. L\'horizon vous attend.',
   },
   western: {
@@ -72,7 +75,7 @@ export const universes: Record<UniverseId, Universe> = {
     description: 'Poussière, duels et villes fantômes.',
     cover: westernImg,
     disponible: false,
-    joueursEnLigne: null,
+    modes: [],
     ambiance: 'La poussière retombe lentement sur la grand-rue déserte.',
   },
   apocalyptique: {
@@ -81,7 +84,7 @@ export const universes: Record<UniverseId, Universe> = {
     description: 'Ruines, survie et espoirs brisés.',
     cover: apocalyptiqueImg,
     disponible: false,
-    joueursEnLigne: null,
+    modes: [],
     ambiance: 'Le silence a englouti les villes. Seuls les braves osent encore avancer.',
   },
   spatial: {
@@ -90,7 +93,7 @@ export const universes: Record<UniverseId, Universe> = {
     description: 'Étoiles, flottes et civilisations perdues.',
     cover: spatialImg,
     disponible: false,
-    joueursEnLigne: null,
+    modes: [],
     ambiance: 'Les étoiles regardent, indifférentes, la flotte se rassembler.',
   },
   greceAntique: {
@@ -99,7 +102,7 @@ export const universes: Record<UniverseId, Universe> = {
     description: 'Magie et machinerie fusionnées.',
     cover: greceAntiqueImg,
     disponible: false,
-    joueursEnLigne: null,
+    modes: [],
     ambiance: 'Les colonnes de marbre gardent encore l\'écho des oracles.',
   },
 };

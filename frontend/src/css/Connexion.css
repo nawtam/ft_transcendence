@@ -1,53 +1,12 @@
-.page {
-  min-height: 100vh;
-  padding: 2rem 3rem;
-}
-
-.header-connexion {
-position: sticky;
-  top: 0;
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 12px 24px;
-  border-bottom: 2px solid color-mix(in oklch, var(--color-gold) 20%, transparent);
-  backdrop-filter: blur(12px);
-  background-color: color-mix(in oklch, var(--color-cosmo) 5%, transparent);
-}
-
-.logo {
-  font-family: var(--font-display);
-  color: var(--color-gold);
-  letter-spacing: 0.05em;
-  text-decoration: none;
-}
-
-.btn-connexion {
-  font-family: var(--font-display);
-  background: linear-gradient(180deg, #e8963a, #c9691f);
-  color: #1a1006;
-  border: none;
-  padding: 0.6rem 1.4rem;
-  border-radius: 6px;
-  font-size: 1.3rem;
-  letter-spacing: 0.05em;
-  cursor: pointer;
-  transition: color 0.25s ease;
-}
-
-.btn-connexion:hover {
-  color: #ffffff;
+.page-compte {
+  padding: 3.5rem 1rem 0;
 }
 
 .btn-retour {
   display: block;
   width: 100%;
   max-width: 520px;
-  margin: 2rem auto 0;
-    margin-top: 80px;
-
+  margin: 0 auto 1rem;
   text-align: left;
   color: #d9d0c3;
   text-decoration: none;
@@ -157,3 +116,26 @@ color: var(--color-gold);
   cursor: pointer;
 }
 
+.btn-entrer:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+@media (max-width: 860px) {
+  .page-compte {
+    padding-top: 1.75rem;
+  }
+
+  .box {
+    padding: 2rem 1.25rem;
+  }
+
+  .box-title {
+    margin-bottom: 2rem;
+    font-size: 2.2rem;
+  }
+
+  .btn-entrer {
+    margin-top: 1.5rem;
+  }
+}

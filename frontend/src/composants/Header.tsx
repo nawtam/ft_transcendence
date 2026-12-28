@@ -1,116 +1,205 @@
-import { Swords, Trophy } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import type { ReactNode, RefObject } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Bell, ChevronDown, Globe, LogOut, Mail, Settings, Trophy, UserRound, Users } from 'lucide-react';
 import { useJoueur } from '../context/JoueurContext';
+import type { Joueur } from '../context/JoueurContext';
+import { useSocial } from '../context/SocialContext';
 import Avatar from './Avatar';
+import NotificationLigne from './NotificationLigne';
 import '../css/Header.css';
 
-/** En-tête commun : le nom du jeu, puis le joueur connecté et son menu. */
-function Header() {
-  const { moi, profil, pret, deconnecter } = useJoueur();
-  const [menuOuvert, setMenuOuvert] = useState(false);
-  const menuRef = useRef<HTMLDivElement | null>(null);
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    if (!menuOuvert) return;
-    const fermer = (event: MouseEvent | KeyboardEvent) => {
-      if (event instanceof KeyboardEvent ? event.key === 'Escape' : !menuRef.current?.contains(event.target as Node)) {
-        setMenuOuvert(false);
-      }
-    };
-    document.addEventListener('mousedown', fermer);
-    document.addEventListener('keydown', fermer);
-    return () => {
-      document.removeEventListener('mousedown', fermer);
-      document.removeEventListener('keydown', fermer);
-    };
-  }, [menuOuvert]);
-
-  if (!pret || !moi) {
-    return (
-      <header className="header">
-        <Link to="/" className="Transcendence">Transcendence</Link>
-        {pret && <Link to="/connexion" className="btn-connexion">Connexion</Link>}
-      </header>
-    );
-  }
-
-  const quitter = async (destination: string) => {
-    setMenuOuvert(false);
-    await deconnecter();
-    navigate(destination);
-  };
-  const stats = profil?.stats;
+export default function Header() {
+  const { joueur, pret } = useJoueur();
 
   return (
-    <header className="header-connecte">
-      <Link to="/" className="site-name">Transcendence</Link>
-
-      <div className="header-right">
-        <div className="header-stats">
-          <span className="stat-item" title="Parties terminées">
-            <Swords className="stat-icon stat-icon-gold" />
-            {stats?.parties ?? 0}
-          </span>
-          <span className="stat-divider"></span>
-          <span className="stat-item" title="Victoires">
-            <Trophy className="stat-icon stat-icon-mana" />
-            {stats?.victoires ?? 0}
-          </span>
-        </div>
-
-        <div className="header-menu" ref={menuRef}>
-          <button
-            type="button"
-            className="header-player"
-            aria-haspopup="menu"
-            aria-expanded={menuOuvert}
-            onClick={() => setMenuOuvert(!menuOuvert)}
-          >
-            <span className="avatar-wrapper">
-              <Avatar pseudo={moi.username} embleme={profil?.avatar} taille={44} />
-              <span className="level-badge">Niv. {profil?.niveau ?? 1}</span>
-            </span>
-            <span className="player-info">
-              <span className="player-pseudo">{moi.username}</span>
-              <span className="player-classe">Aventurier</span>
-              <span className="player-xp-row">
-                <span className="xp-barre-fond">
-                  <span
-                    className="xp-barre-remplie"
-                    style={{ width: `${stats ? (stats.xpNiveau / stats.xpParNiveau) * 100 : 0}%` }}
-                  ></span>
-                </span>
-                <span className="xp-text">
-                  {stats ? `${stats.xpNiveau}/${stats.xpParNiveau} XP` : '…'}
-                </span>
-              </span>
-            </span>
-          </button>
-
-          {menuOuvert && (
-            <div className="dropdown-menu" role="menu">
-              <Link to="/Profil" className="dropdown-item" role="menuitem">Mon profil</Link>
-              <Link to="/sauvegardes" className="dropdown-item" role="menuitem">Sauvegardes</Link>
-              <button type="button" className="dropdown-item" role="menuitem" onClick={() => quitter('/connexion')}>
-                Changer de compte
-              </button>
-              <div className="dropdown-divider"></div>
-              <button
-                type="button"
-                className="dropdown-item dropdown-item-danger"
-                role="menuitem"
-                onClick={() => quitter('/')}
-              >
-                Déconnexion
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
+    <header className="header">
+      <Link to="/" className="site-name">
+        Transcendence
+      </Link>
+      {joueur ? <NavigationConnectee joueur={joueur} /> : pret && <NavigationVisiteur />}
     </header>
   );
 }
 
-export default Header;
+function NavigationVisiteur() {
+  const { pathname } = useLocation();
+  return (
+    <div className="header__visiteur">
+      {pathname !== '/connexion' && (
+        <Link to="/connexion" className="bouton bouton--plein">
+          Connexion
+        </Link>
+      )}
+    </div>
+  );
+}
+
+function NavigationConnectee({ joueur }: { joueur: Joueur }) {
+  const { demandes, messagesNonLus } = useSocial();
+  const { pathname } = useLocation();
+  const demandesRecues = demandes.filter((d) => d.sens === 'recue').length;
+
+  return (
+    <>
+      <nav className="navigation" aria-label="Navigation principale">
+        <LienNavigation to="/" icone={<Globe />} actif={pathname === '/' || pathname.startsWith('/univers')}>
+          Univers
+        </LienNavigation>
+        <LienNavigation to="/amis" icone={<Users />} compte={demandesRecues}>
+          Amis
+        </LienNavigation>
+        <LienNavigation to="/messages" icone={<Mail />} compte={messagesNonLus}>
+          Messages
+        </LienNavigation>
+        <LienNavigation to="/classement" icone={<Trophy />}>
+          Classement
+        </LienNavigation>
+      </nav>
+      <div className="header-right">
+        <MenuNotifications />
+        <MenuJoueur joueur={joueur} />
+      </div>
+    </>
+  );
+}
+
+interface LienNavigationProps {
+  to: string;
+  icone: ReactNode;
+  compte?: number;
+  actif?: boolean;
+  children: string;
+}
+
+function LienNavigation({ to, icone, compte = 0, actif, children }: LienNavigationProps) {
+  return (
+    <NavLink
+      to={to}
+      end={to === '/'}
+      className={({ isActive }) =>
+        `navigation__lien ${(actif ?? isActive) ? 'navigation__lien--actif' : ''}`
+      }
+    >
+      <span className="navigation__icone">
+        {icone}
+        {compte > 0 && <span className="compteur">{compte}</span>}
+      </span>
+      {children}
+    </NavLink>
+  );
+}
+
+// Ferme un menu 
+function useMenu(ref: RefObject<HTMLDivElement | null>) {
+  const [ouvert, setOuvert] = useState(false);
+  const { pathname } = useLocation();
+
+  useEffect(() => setOuvert(false), [pathname]);
+
+  useEffect(() => {
+    if (!ouvert) return;
+    const surClic = (event: MouseEvent) => {
+      if (!ref.current?.contains(event.target as Node)) setOuvert(false);
+    };
+    const surTouche = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOuvert(false);
+    };
+    document.addEventListener('mousedown', surClic);
+    document.addEventListener('keydown', surTouche);
+    return () => {
+      document.removeEventListener('mousedown', surClic);
+      document.removeEventListener('keydown', surTouche);
+    };
+  }, [ouvert, ref]);
+
+  return [ouvert, setOuvert] as const;
+}
+
+function MenuNotifications() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [ouvert, setOuvert] = useMenu(ref);
+  const { notifications, notificationsNonLues } = useSocial();
+
+  return (
+    <div className="menu" ref={ref}>
+      <button
+        type="button"
+        className="menu__cloche"
+        aria-label={
+          notificationsNonLues > 0 ? `Notifications, ${notificationsNonLues} non lues` : 'Notifications'
+        }
+        aria-expanded={ouvert}
+        onClick={() => setOuvert(!ouvert)}
+      >
+        <Bell size={20} />
+        {notificationsNonLues > 0 && <span className="compteur">{notificationsNonLues}</span>}
+      </button>
+      {ouvert && (
+        <div className="dropdown-menu dropdown-menu--notifications">
+          {notifications.length === 0 ? (
+            <p className="etat-vide">Aucune notification pour le moment.</p>
+          ) : (
+            <ul className="notifications-apercu">
+              {notifications.slice(0, 4).map((n) => (
+                <NotificationLigne key={n.id} notification={n} onNaviguer={() => setOuvert(false)} />
+              ))}
+            </ul>
+          )}
+          <Link to="/notifications" className="dropdown-menu__pied" onClick={() => setOuvert(false)}>
+            Toutes les notifications
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MenuJoueur({ joueur }: { joueur: Joueur }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [ouvert, setOuvert] = useMenu(ref);
+  const { deconnecter } = useJoueur();
+  const navigate = useNavigate();
+
+  const quitter = async () => {
+    // On quitte la page protégée d'abord sinon RequireAuth renverrait à la connexion
+    navigate('/');
+    await deconnecter();
+  };
+
+  return (
+    <div className="menu" ref={ref}>
+      <button
+        type="button"
+        className="header-player"
+        aria-label={`Menu de ${joueur.pseudo}`}
+        aria-expanded={ouvert}
+        onClick={() => setOuvert(!ouvert)}
+      >
+        <Avatar pseudo={joueur.pseudo} taille={38} />
+        <span className="player-info">
+          <span className="player-pseudo">{joueur.pseudo}</span>
+          <span className="player-titre">{joueur.titre}</span>
+        </span>
+        <ChevronDown size={16} className="header-player__chevron" />
+      </button>
+      {ouvert && (
+        <div className="dropdown-menu">
+          <Link to="/profil" className="dropdown-item" onClick={() => setOuvert(false)}>
+            <UserRound size={16} />
+            Mon profil
+          </Link>
+          <Link to="/parametres" className="dropdown-item" onClick={() => setOuvert(false)}>
+            <Settings size={16} />
+            Paramètres
+          </Link>
+          <div className="dropdown-divider" />
+          <button type="button" className="dropdown-item dropdown-item-danger" onClick={quitter}>
+            <LogOut size={16} />
+            Déconnexion
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

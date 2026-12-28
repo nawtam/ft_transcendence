@@ -1,79 +1,70 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ensureMoi, logout, type Moi } from './authSession';
-import { lireApi } from '../connexion/api';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
+import { ensureMoi, logout, refreshSession } from './authSession';
+import { choisirTitre, getMonTitre } from '../back/compte';
 
-export interface PartieJouee {
-  gameId: string;
-  mode: string;
-  secondes: number;
-  date: string;
-  personnageId: string | null;
-  personnage: string | null;
-  resultat: 'victoire' | 'defaite';
-  xp: number;
-  compagnons: string[];
-}
-
-export interface Profil {
+export interface Joueur {
   id: string;
   pseudo: string;
-  avatar: string | null;
-  niveau: number;
-  stats: {
-    parties: number;
-    victoires: number;
-    defaites: number;
-    xp: number;
-    niveau: number;
-    xpNiveau: number;
-    xpParNiveau: number;
-    secondes: number;
-  };
-  historique: PartieJouee[];
-  avatars: string[];
+  titre: string;
+  email: string;
+  inscritLe: string | null;
 }
 
 interface JoueurContextType {
-  /** Compte connecté, ou null. */
-  moi: Moi | null;
-  /** Profil de jeu, chargé juste après la connexion. */
-  profil: Profil | null;
-  /** Vrai dès qu'on sait si quelqu'un est connecté. */
+  // null = visiteur non connecté
+  joueur: Joueur | null;
+  // false tant que la session n'a pas été vérifiée une première fois
   pret: boolean;
-  /** À appeler après une connexion, une inscription ou la fin d'une partie. */
-  rafraichir: () => Promise<void>;
+  recharger: () => Promise<void>;
   deconnecter: () => Promise<void>;
+  changerTitre: (titreId: string) => Promise<void>;
 }
 
 const JoueurContext = createContext<JoueurContextType | null>(null);
 
+// Le jeton d'accès dure 15 min : on le renouvelle avant qu'il n'expire.
+const INTERVALLE_RENOUVELLEMENT = 10 * 60_000;
+
 export function JoueurProvider({ children }: { children: ReactNode }) {
-  const [moi, setMoi] = useState<Moi | null>(null);
-  const [profil, setProfil] = useState<Profil | null>(null);
+  const [joueur, setJoueur] = useState<Joueur | null>(null);
   const [pret, setPret] = useState(false);
 
-  const rafraichir = useCallback(async () => {
-    const compte = await ensureMoi();
-    // Même compte qu'avant : on garde le même objet, sinon le canal social se rouvrirait.
-    setMoi((avant) => (avant && compte && avant.id === compte.id ? avant : compte));
+  const recharger = useCallback(async () => {
+    const moi = await ensureMoi();
+    const titre = moi ? await getMonTitre().catch(() => 'Aventurier') : '';
+    setJoueur(
+      moi && { id: moi.id, pseudo: moi.username, titre, email: moi.email, inscritLe: moi.creeLe },
+    );
     setPret(true);
-    setProfil(compte ? await lireApi<Profil>('/me').catch(() => null) : null);
   }, []);
 
   useEffect(() => {
-    rafraichir();
-  }, [rafraichir]);
+    recharger();
+  }, [recharger]);
+
+  const connecte = joueur !== null;
+  useEffect(() => {
+    if (!connecte) return;
+    const minuteur = setInterval(refreshSession, INTERVALLE_RENOUVELLEMENT);
+    return () => clearInterval(minuteur);
+  }, [connecte]);
 
   const deconnecter = useCallback(async () => {
-    await logout();
-    setMoi(null);
-    setProfil(null);
+    await logout().catch(() => undefined);
+    setJoueur(null);
+  }, []);
+
+  const changerTitre = useCallback(async (titreId: string) => {
+    const titre = await choisirTitre(titreId);
+    setJoueur((actuel) => actuel && { ...actuel, titre });
   }, []);
 
   const valeur = useMemo(
-    () => ({ moi, profil, pret, rafraichir, deconnecter }),
-    [moi, profil, pret, rafraichir, deconnecter],
+    () => ({ joueur, pret, recharger, deconnecter, changerTitre }),
+    [joueur, pret, recharger, deconnecter, changerTitre],
   );
+
   return <JoueurContext.Provider value={valeur}>{children}</JoueurContext.Provider>;
 }
 
@@ -81,4 +72,11 @@ export function useJoueur() {
   const ctx = useContext(JoueurContext);
   if (!ctx) throw new Error('useJoueur doit être utilisé sous JoueurProvider');
   return ctx;
+}
+
+// À utiliser dans les pages protégées par RequireAuth, où le joueur existe toujours.
+export function useJoueurConnecte(): Joueur {
+  const { joueur } = useJoueur();
+  if (!joueur) throw new Error('useJoueurConnecte doit être utilisé sous RequireAuth');
+  return joueur;
 }

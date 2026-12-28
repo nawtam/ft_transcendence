@@ -2,7 +2,7 @@ import { useState } from 'react';
 import Modale from './Modale';
 import { creerPartie, modeLabels } from '../context/multi/games';
 import type { Game, GameMode, GameVisibility } from '../context/multi/games';
-import { getMoi } from '../context/authSession';
+import { useUniverse } from '../context/multi/universeContext';
 
 interface ModaleCreerPartieProps {
   universeId: string;
@@ -10,11 +10,14 @@ interface ModaleCreerPartieProps {
   onCreee: (game: Game) => void;
 }
 
+const JOUEURS_MIN = 2;
+const JOUEURS_MAX = 4;
 const MODES: GameMode[] = ['cooperatif', 'chacunPourSoi', 'equipeVsEquipe'];
 
 export default function ModaleCreerPartie({ universeId, onFermer, onCreee }: ModaleCreerPartieProps) {
+  const modesJouables = useUniverse()?.modes ?? [];
   const [titre, setTitre] = useState('');
-  const [mode, setMode] = useState<GameMode>('cooperatif');
+  const [mode, setMode] = useState<GameMode>(modesJouables[0] ?? 'cooperatif');
   const [visibilite, setVisibilite] = useState<GameVisibility>('public');
   const [joueursMax, setJoueursMax] = useState(4);
   const [enCours, setEnCours] = useState(false);
@@ -33,7 +36,6 @@ export default function ModaleCreerPartie({ universeId, onFermer, onCreee }: Mod
     setEnCours(true);
 
     try {
-      const moi = await getMoi();
       const game = await creerPartie(
         universeId,
         {
@@ -43,7 +45,6 @@ export default function ModaleCreerPartie({ universeId, onFermer, onCreee }: Mod
           joueursMax,
           password: visibilite === 'prive' ? password : undefined,
         },
-        moi.id,
       );
       onCreee(game);
     } catch (err) {
@@ -62,7 +63,8 @@ export default function ModaleCreerPartie({ universeId, onFermer, onCreee }: Mod
           type="text"
           value={titre}
           onChange={(event) => setTitre(event.target.value)}
-          placeholder="Le nom de votre partie…"
+          maxLength={40}
+          placeholder="Le nom de ta partie…"
         />
       </div>
 
@@ -74,19 +76,21 @@ export default function ModaleCreerPartie({ universeId, onFermer, onCreee }: Mod
           onChange={(event) => setMode(event.target.value as GameMode)}
         >
           {MODES.map((valeur) => (
-            <option key={valeur} value={valeur}>
+            <option key={valeur} value={valeur} disabled={!modesJouables.includes(valeur)}>
               {modeLabels[valeur]}
+              {!modesJouables.includes(valeur) && ' (bientôt)'}
             </option>
           ))}
         </select>
       </div>
 
       <div className="modale__champ">
-        <label>Visibilité</label>
-        <div className="modale__visibilite">
+        <span className="modale__label">Visibilité</span>
+        <div className="modale__visibilite" role="group" aria-label="Visibilité">
           <button
             type="button"
             className={visibilite === 'public' ? 'actif' : ''}
+            aria-pressed={visibilite === 'public'}
             onClick={() => setVisibilite('public')}
           >
             Public
@@ -94,6 +98,7 @@ export default function ModaleCreerPartie({ universeId, onFermer, onCreee }: Mod
           <button
             type="button"
             className={visibilite === 'prive' ? 'actif' : ''}
+            aria-pressed={visibilite === 'prive'}
             onClick={() => setVisibilite('prive')}
           >
             Privé
@@ -115,14 +120,15 @@ export default function ModaleCreerPartie({ universeId, onFermer, onCreee }: Mod
       )}
 
       <div className="modale__champ">
-        <label htmlFor="joueurs-max">Joueurs max</label>
+        <label htmlFor="joueurs-max">Joueurs max ({JOUEURS_MIN} à {JOUEURS_MAX})</label>
         <input
           id="joueurs-max"
           type="number"
-          min={2}
-          max={8}
+          min={JOUEURS_MIN}
+          max={JOUEURS_MAX}
           value={joueursMax}
           onChange={(event) => setJoueursMax(Number(event.target.value))}
+          onBlur={() => setJoueursMax((n) => Math.min(JOUEURS_MAX, Math.max(JOUEURS_MIN, n || JOUEURS_MIN)))}
         />
       </div>
 

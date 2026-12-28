@@ -1,0 +1,61 @@
+import type { Preferences, Titre } from './types';
+import { PasEncoreBranche } from './client';
+import { etatMoi, nomTitre, succes, titres } from './donneesFictives';
+
+
+// GET /api/auth/me/title
+export async function getMonTitre(): Promise<string> {
+  return nomTitre(etatMoi.titreId);
+}
+
+// GET /api/auth/me/titles
+export async function getTitres(): Promise<Titre[]> {
+  return titres.map(({ id, nom, succesId }) => {
+    const requis = succes.find((s) => s.id === succesId);
+    return {
+      id,
+      nom,
+      debloque: !succesId || etatMoi.succes.includes(succesId),
+      condition: requis ? requis.description : 'Offert à tous les joueurs.',
+    };
+  });
+}
+
+// PUT /api/auth/me/title  { titleId }
+export async function choisirTitre(titreId: string): Promise<string> {
+  etatMoi.titreId = titreId;
+  return nomTitre(titreId);
+}
+
+// GET /api/auth/me/preferences
+export async function getPreferences(): Promise<Preferences> {
+  return { ...etatMoi.preferences };
+}
+
+// PATCH /api/auth/me/preferences
+export async function enregistrerPreferences(changement: Partial<Preferences>): Promise<Preferences> {
+  Object.assign(etatMoi.preferences, changement);
+  return { ...etatMoi.preferences };
+}
+
+
+
+// PATCH /api/auth/me  { username }
+export async function changerPseudo(_pseudo: string): Promise<void> {
+  throw new PasEncoreBranche();
+}
+
+// PATCH /api/auth/me  { email, password }
+export async function changerEmail(_email: string, _motDePasse: string): Promise<void> {
+  throw new PasEncoreBranche();
+}
+
+// POST /api/auth/me/password  { currentPassword, newPassword }
+export async function changerMotDePasse(_actuel: string, _nouveau: string): Promise<void> {
+  throw new PasEncoreBranche();
+}
+
+// DELETE /api/auth/me  { password }
+export async function supprimerCompte(_motDePasse: string): Promise<void> {
+  throw new PasEncoreBranche();
+}

@@ -2,7 +2,6 @@ import { useState } from 'react';
 import Modale from './Modale';
 import { rejoindreParCode } from '../context/multi/games';
 import type { Game } from '../context/multi/games';
-import { getMoi } from '../context/authSession';
 
 interface ModaleRejoindrePartieProps {
   onFermer: () => void;
@@ -22,8 +21,7 @@ export default function ModaleRejoindrePartie({ onFermer, onRejointe }: ModaleRe
     setErreur('');
 
     try {
-      const moi = await getMoi();
-      const game = await rejoindreParCode(code, password.trim() || undefined, moi.id);
+      const game = await rejoindreParCode(code, password.trim() || undefined);
 
       if (!game) {
         setErreur('Aucune partie ne correspond à ce code.');
@@ -47,7 +45,7 @@ export default function ModaleRejoindrePartie({ onFermer, onRejointe }: ModaleRe
           type="text"
           value={code}
           onChange={(event) => setCode(event.target.value)}
-          placeholder="ex : game-a1b2-c3d4-e5f6"
+          placeholder="ex : game-1789…"
           onKeyDown={(event) => {
             if (event.key === 'Enter') valider();
           }}

@@ -1,17 +1,15 @@
 import { Link } from 'react-router-dom'
+import { useTitrePage } from '../utils/useTitrePage'
 import '../css/ConditionsGenerales.css'
 
 // Adresse de contact de l'équipe : à renseigner avant l'évaluation.
 const CONTACT_EMAIL = 'contact@transcendence.example'
 
 function ConditionsGenerales() {
+  useTitrePage("Conditions d'utilisation")
   return (
     <div>
-      <header className="header">
-        <span className="Transcendence">Transcendence</span>
-      </header>
-
-      <Link to="/" className="cg-back">← Retour</Link>
+      <Link to="/" className="cg-back">← Retour à l'accueil</Link>
 
       <main className="cg-box">
         <h1 className="cg-title">Conditions Générales d'Utilisation</h1>
@@ -20,7 +18,7 @@ function ConditionsGenerales() {
         <section className="cg-section">
           <h2>1. Objet</h2>
           <p>
-            Transcendence est un jeu de rôle en ligne, solo ou multijoueur, dans lequel un
+            Transcendence est un jeu de rôle multijoueur en ligne, dans lequel un
             maître du jeu animé par une intelligence artificielle raconte l'histoire. Il s'agit
             d'un projet pédagogique réalisé dans le cadre du cursus 42. Les présentes
             conditions encadrent l'utilisation du site. En créant un compte, tu les acceptes.
