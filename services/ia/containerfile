@@ -1,4 +1,7 @@
-FROM docker.io/python:3.12-slim
+FROM docker.io/python:3.12.16-slim
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
 
 WORKDIR /app
 
@@ -7,5 +10,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY src ./src
 COPY langgraph.json ./langgraph.json
+
+# Le service n'a jamais besoin des droits administrateur dans son conteneur.
+RUN useradd --create-home --uid 1000 appuser
+USER appuser
 
 CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000"]
