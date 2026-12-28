@@ -1,12 +1,14 @@
-const { createHash } = require('crypto');
-const { resetGame, getPlayer, persistSession } = require('./sessionStore');
+const { randomInt } = require('crypto');
+const { resetGame, getPlayer, getWorld, persistSession } = require('./sessionStore');
+const { characterId, get, placeName, CLASS_LABELS } = require('./content');
+const { prepareGame, seatPlayer, validatePoints } = require('./setup');
 const { saveGame } = require('../db/gamesRepo');
+const { hashPassword, verifyPassword, needsRehash } = require('../security/passwords');
+const { validatePick, cleanText, MAX_CHAT } = require('../security/validate');
 
 const games = new Map();
 
-function hashPassword(password) {
-  return createHash('sha256').update(String(password)).digest('hex');
-}
+const classLabel = (id) => CLASS_LABELS[get('character', id)?.type] || '';
 
 function persist(game) {
   if (!game) return;
@@ -16,12 +18,26 @@ function persist(game) {
 function hydrateGames(list) {
   games.clear();
   for (const game of list) {
-    if (game?.gameId) games.set(game.gameId, game);
+    if (!game?.gameId) continue;
+    // Un arrêt en pleine action laissait la partie bloquée sur « busy ».
+    if (game.combat) game.combat.busy = false;
+    // Écarte les choix de personnage invalides enregistrés avant les contrôles.
+    for (const player of Object.values(game.lobby?.players || {})) {
+      const pick = validatePick(player.personnageId);
+      player.personnageId = pick.ok ? characterId(pick.value) : null;
+      player.classe = classLabel(player.personnageId);
+    }
+    games.set(game.gameId, game);
   }
 }
 
+// Sans caractères qui se confondent (0/o, 1/l/i), car le code se recopie à la main.
+const CODE_ALPHABET = '23456789abcdefghjkmnpqrstuvwxyz';
+
 function createGameId() {
-  return `game-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+  let code = '';
+  for (let i = 0; i < 12; i += 1) code += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
+  return `game-${code.slice(0, 4)}-${code.slice(4, 8)}-${code.slice(8)}`;
 }
 
 function ensureLobby(game) {
@@ -96,6 +112,7 @@ function toTurnState(game) {
     busy: combat.busy,
     maxPa: combat.maxPa,
     paByUser: { ...combat.paByUser },
+    tour: getWorld(game.gameId).tour,
     players: (game.playerIds || []).map((id) => {
       const p = game.lobby?.players?.[String(id)];
       return { id: String(id), username: p?.username || String(id) };
@@ -124,6 +141,8 @@ function canAct(gameId, userId) {
   if (!game || !game.lobby?.started) {
     return { ok: false, error: 'Game has not started.' };
   }
+  if (getWorld(gameId).fin) return { ok: false, error: 'Cette histoire est terminée.' };
+  if (getPlayer(gameId, userId).mort) return { ok: false, error: 'Ton personnage est tombé.' };
   const combat = ensureCombat(game);
   if (combat.busy) {
     return { ok: false, error: 'A turn is already being resolved.' };
@@ -164,7 +183,13 @@ function advanceTurn(gameId) {
   const ids = game.playerIds.map(String);
   if (ids.length === 0) return { ok: false, error: 'No players.' };
 
-  combat.turnIndex = (combat.turnIndex + 1) % ids.length;
+  // Les héros tombés sont sautés ; un tour de table complet compte pour un tour de jeu.
+  for (let n = 0; n < ids.length; n += 1) {
+    combat.turnIndex = (combat.turnIndex + 1) % ids.length;
+    if (combat.turnIndex === 0) getWorld(gameId).tour += 1;
+    if (!getPlayer(gameId, ids[combat.turnIndex]).mort) break;
+  }
+  persistSession(gameId, ids[combat.turnIndex]);
   combat.currentTurnUserId = ids[combat.turnIndex];
   combat.busy = false;
   for (const id of ids) {
@@ -186,22 +211,27 @@ function setLobbyReady(gameId, userId, ready) {
   return { ok: true, state: toLobbyState(game) };
 }
 
-function setLobbyPick(gameId, userId, personnageId, classe) {
+function setLobbyPick(gameId, userId, personnageId, points = null) {
   const game = games.get(gameId);
   if (!game) return { ok: false, error: 'Game not found.' };
   if (!game.playerIds.map(String).includes(String(userId))) {
     return { ok: false, error: 'Not a member of this game.' };
   }
 
+  if (game.lobby?.started) return { ok: false, error: 'La partie a déjà commencé.' };
+  const pick = validatePick(personnageId);
+  if (!pick.ok) return pick;
+  const id = pick.value && characterId(pick.value);
+  if (pick.value && !id) return { ok: false, error: 'Personnage inconnu.' };
+  const spread = validatePoints(points);
+  if (!spread.ok) return spread;
+
   const lobby = ensureLobby(game);
-  const pris = Object.values(lobby.players).some(
-    (p) => p.id !== String(userId) && p.personnageId === personnageId,
-  );
+  const pris = id && Object.values(lobby.players).some((p) => p.id !== String(userId) && p.personnageId === id);
   if (pris) return { ok: false, error: 'Character already taken.' };
 
   const player = ensureLobbyPlayer(game, userId);
-  player.personnageId = personnageId || null;
-  player.classe = classe || '';
+  Object.assign(player, { personnageId: id || null, classe: classLabel(id), points: spread.value });
   persist(game);
   return { ok: true, state: toLobbyState(game) };
 }
@@ -212,14 +242,16 @@ function addLobbyChat(gameId, userId, text) {
   if (!game.playerIds.map(String).includes(String(userId))) {
     return { ok: false, error: 'Not a member of this game.' };
   }
+  const clean = cleanText(text, MAX_CHAT);
+  if (!clean) return { ok: false, error: `Un message fait entre 1 et ${MAX_CHAT} caractères.` };
+
   const player = ensureLobbyPlayer(game, userId);
   const message = {
     id: `${Date.now()}-${Math.floor(Math.random() * 1000)}`,
     userId: String(userId),
     username: player.username,
-    text: String(text).trim(),
+    text: clean,
   };
-  if (!message.text) return { ok: false, error: 'Empty message.' };
 
   const lobby = ensureLobby(game);
   lobby.messages.push(message);
@@ -229,7 +261,7 @@ function addLobbyChat(gameId, userId, text) {
   return { ok: true, message, state: toLobbyState(game) };
 }
 
-function createGame({
+async function createGame({
   mode = 'solo',
   maxPlayers = 1,
   hostUserId = 'dev-user',
@@ -244,7 +276,7 @@ function createGame({
     if (!pwd) {
       return { ok: false, error: 'Password required for private games.' };
     }
-    passwordHash = hashPassword(pwd);
+    passwordHash = await hashPassword(pwd);
   } else {
     visibilite = 'public';
   }
@@ -274,12 +306,26 @@ function createGame({
   return { ok: true, game: meta };
 }
 
-function toPublicGame(game) {
+function toPublicGame(game, viewerId = null) {
   if (!game) return null;
+  // Partie privée vue par quelqu'un qui n'y est pas : juste de quoi la rejoindre.
+  if (game.visibilite === 'prive' && !isMember(game.gameId, viewerId)) {
+    return {
+      gameId: game.gameId,
+      mode: game.mode,
+      maxPlayers: game.maxPlayers,
+      visibilite: game.visibilite,
+      universeId: game.universeId,
+      nbJoueurs: game.playerIds.length,
+      hasPassword: true,
+    };
+  }
   const { password, passwordHash, lobby, combat, combatLog, ...safe } = game;
   return {
     ...safe,
     hasPassword: game.visibilite === 'prive',
+    hostName: lobby?.players?.[String(game.hostUserId)]?.username || null,
+    started: Boolean(lobby?.started),
   };
 }
 
@@ -287,13 +333,14 @@ function getGame(gameId) {
   return games.get(gameId) || null;
 }
 
-function listGames({ publicOnly = false } = {}) {
-  let list = [...games.values()];
-  if (publicOnly) list = list.filter((g) => g.visibilite === 'public');
-  return list.map(toPublicGame);
+/** Le salon : les tables publiques encore en jeu, et celles du joueur, même privées. */
+function listGames(viewerId) {
+  return [...games.values()]
+    .filter((g) => g.mode !== 'solo' && (g.visibilite === 'public' || isMember(g.gameId, viewerId)) && !getWorld(g.gameId).fin)
+    .map((g) => toPublicGame(g, viewerId));
 }
 
-function joinGame(gameId, userId, password = null) {
+async function joinGame(gameId, userId, password = null, { invited = false } = {}) {
   const game = games.get(gameId);
   if (!game) {
     return { ok: false, error: 'Game not found.' };
@@ -311,21 +358,26 @@ function joinGame(gameId, userId, password = null) {
     return { ok: true, game };
   }
 
+  if (game.visibilite === 'prive' && !invited) {
+    const pwd = typeof password === 'string' ? password.trim().slice(0, 128) : '';
+    if (!pwd || !(await verifyPassword(pwd, game.passwordHash))) {
+      return { ok: false, error: 'Invalid password.' };
+    }
+    if (needsRehash(game.passwordHash)) game.passwordHash = await hashPassword(pwd);
+  }
+
+  // Vérifié après le mot de passe : pendant son calcul, d'autres ont pu entrer.
   if (game.playerIds.length >= game.maxPlayers) {
     return { ok: false, error: 'Game is full.' };
   }
-
-  if (game.visibilite === 'prive') {
-    const pwd = typeof password === 'string' ? password.trim() : '';
-    if (!pwd || hashPassword(pwd) !== game.passwordHash) {
-      return { ok: false, error: 'Invalid password.' };
-    }
-  }
+  if (game.playerIds.includes(uid)) return { ok: true, game };
 
   game.playerIds.push(uid);
   getPlayer(gameId, uid);
   persistSession(gameId, uid);
   ensureLobbyPlayer(game, uid);
+  // Arrivé en cours de route : il reçoit un personnage libre et jouera à son tour.
+  if (game.lobby.started) seatPlayer(game, uid);
   persist(game);
 
   return { ok: true, game };
@@ -370,6 +422,8 @@ function startLobby(gameId, userId) {
   }
 
   lobby.started = true;
+  game.combatLog = [];
+  prepareGame(game);
   initTurns(gameId);
 
   return {
@@ -384,6 +438,42 @@ function startLobby(gameId, userId) {
   };
 }
 
+/** Santé et position de toute la table, pour le panneau des compagnons. */
+function toPartyState(game) {
+  return {
+    type: 'party_state',
+    gameId: game.gameId,
+    players: game.playerIds.map((id) => {
+      const uid = String(id);
+      const lobbyPlayer = game.lobby?.players?.[uid];
+      const { playerStats: stats, mort, xp } = getPlayer(game.gameId, uid);
+      return {
+        id: uid,
+        username: lobbyPlayer?.username || uid,
+        personnageId: lobbyPlayer?.personnageId || null,
+        personnage: get('character', lobbyPlayer?.personnageId)?.name || 'Aventurier',
+        classe: lobbyPlayer?.classe || '',
+        mort: Boolean(mort),
+        xp,
+        hp: stats.hp,
+        maxHp: stats.max_hp,
+        location: stats.location,
+        lieu: placeName(stats.location),
+      };
+    }),
+  };
+}
+
+/** Remet en jeu une partie sauvegardée, à la place de son état actuel. */
+function restoreGame(saved) {
+  const game = { ...(games.get(saved.gameId) || {}), ...structuredClone(saved) };
+  ensureLobby(game).started = true;
+  ensureCombat(game).busy = false;
+  games.set(game.gameId, game);
+  persist(game);
+  return game;
+}
+
 function appendCombatLog(gameId, entries) {
   const game = games.get(gameId);
   if (!game || !Array.isArray(entries) || entries.length === 0) return;
@@ -396,6 +486,7 @@ function appendCombatLog(gameId, entries) {
 }
 
 module.exports = {
+  restoreGame,
   createGame,
   getGame,
   listGames,
@@ -417,4 +508,5 @@ module.exports = {
   hydrateGames,
   persist,
   appendCombatLog,
+  toPartyState,
 };

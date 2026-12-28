@@ -1,116 +1,56 @@
+/** Lit tout le contenu d'un univers (database/content/universe/<univers>). */
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULT_UNIVERSE_DIR = path.resolve(
-  __dirname,
-  '../../../../database/content/universe/medieval'
-);
-const UNIVERSE_DIR = process.env.UNIVERSE_DIR || DEFAULT_UNIVERSE_DIR;
+const DEFAULT_UNIVERSE_DIR = path.resolve(__dirname, '../../../../database/content/universe/medieval');
 
-function readJsonFile(filePath) {
-  const raw = fs.readFileSync(filePath, 'utf-8');
-  return JSON.parse(raw);
+function readJson(file) {
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
 }
 
-function loadFolderJson(folderPath) {
-  if (!fs.existsSync(folderPath)) {
-    return {};
-  }
-  const files = fs.readdirSync(folderPath);
-  const result = {};
-  let i = 0;
+function readFolder(folder) {
+  if (!fs.existsSync(folder)) return {};
+  return Object.fromEntries(
+    fs.readdirSync(folder)
+      .filter((name) => name.endsWith('.json'))
+      .map((name) => [path.basename(name, '.json'), readJson(path.join(folder, name))]),
+  );
+}
 
-  while (i < files.length) {
-    const file = files[i];
-    if (file.endsWith('.json')) {
-      const id = path.basename(file, '.json');
-      result[id] = readJsonFile(path.join(folderPath, file));
+/** Les fichiers 80 et 90 sont réservés au maître du jeu : jamais cités aux joueurs. */
+function readLore(folder) {
+  if (!fs.existsSync(folder)) return [];
+  const sections = [];
+  for (const name of fs.readdirSync(folder).filter((n) => n.endsWith('.md')).sort()) {
+    if (Number.parseInt(name, 10) >= 80) continue;
+    const blocks = fs.readFileSync(path.join(folder, name), 'utf8').split(/^#+\s+/m).filter((b) => b.trim());
+    for (const block of blocks) {
+      const [title, ...rest] = block.split(/\r?\n/);
+      const text = rest.join(' ').replace(/\*\*|^- | - /g, ' ').replace(/\s+/g, ' ').trim();
+      if (text) sections.push({ title: title.trim(), text });
     }
-    i += 1;
   }
-  return result;
+  return sections;
 }
 
-function buildRooms(places) {
-  const rooms = {};
-  const ids = Object.keys(places);
-  let i = 0;
-
-  while (i < ids.length) {
-    const id = ids[i];
-    const place = places[id];
-    const connections = Array.isArray(place.connections) ? place.connections : [];
-    const exits = [];
-    let j = 0;
-
-    while (j < connections.length) {
-      if (connections[j].place) {
-        exits.push(connections[j].place);
-      }
-      j += 1;
-    }
-
-    rooms[id] = {
-      id,
-      name: place.name || id,
-      description: place.description || '',
-      type: place.type || '',
-      danger_level: place.danger_level || 0,
-      ambiance: place.ambiance || '',
-      discovery_text: place.discovery_text || '',
-      access_condition: place.access_condition || '',
-      asset: place.asset || '',
-      sous_zone: Array.isArray(place.sous_zone) ? place.sous_zone : [],
-      available_exits: exits,
-      room_items: [],
-      room_enemies: [],
-    };
-    i += 1;
-  }
-  return rooms;
-}
-
-function loadWorld(universeDir = UNIVERSE_DIR) {
-  const universePath = path.join(universeDir, 'universe.json');
-  const mapsPath = path.join(universeDir, 'maps', 'maps.json');
-
-  const universe = fs.existsSync(universePath) ? readJsonFile(universePath) : {};
-  const maps = fs.existsSync(mapsPath) ? readJsonFile(mapsPath) : {};
-  const places = loadFolderJson(path.join(universeDir, 'places'));
-  const npcs = loadFolderJson(path.join(universeDir, 'npcs'));
-  const items = loadFolderJson(path.join(universeDir, 'items'));
-  const monsters = loadFolderJson(path.join(universeDir, 'monsters'));
-  const objects = loadFolderJson(path.join(universeDir, 'objects'));
-  const quests = loadFolderJson(path.join(universeDir, 'quests'));
-  const events = loadFolderJson(path.join(universeDir, 'events'));
-  const characters = loadFolderJson(path.join(universeDir, 'characters'));
-  const rooms = buildRooms(places);
-
+function loadWorld(universeDir = process.env.UNIVERSE_DIR || DEFAULT_UNIVERSE_DIR) {
+  const folder = (name) => readFolder(path.join(universeDir, name));
   return {
-    universe,
-    maps,
-    places,
-    npcs,
-    items,
-    monsters,
-    objects,
-    quests,
-    events,
-    characters,
-    rooms,
+    slug: path.basename(universeDir),
+    universe: readJson(path.join(universeDir, 'universe.json')),
+    map: readJson(path.join(universeDir, 'maps', 'maps.json')).map || [],
+    places: folder('places'),
+    npcs: folder('npcs'),
+    items: folder('items'),
+    monsters: folder('monsters'),
+    objects: folder('objects'),
+    quests: folder('quests'),
+    events: folder('events'),
+    characters: folder('characters'),
+    objectives: folder(path.join('objectifs', 'coop')),
+    rules: readJson(path.join(universeDir, 'regles.json')),
+    lore: readLore(path.join(universeDir, 'lore')),
   };
 }
 
-const WORLD = loadWorld();
-const ROOMS = WORLD.rooms;
-
-function getRoom(roomId) {
-  return ROOMS[roomId] || null;
-}
-
-module.exports = {
-  WORLD,
-  ROOMS,
-  getRoom,
-  loadWorld,
-};
+module.exports = { loadWorld };

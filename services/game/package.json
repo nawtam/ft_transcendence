@@ -1,9 +1,10 @@
 {
   "name": "game",
   "version": "1.0.0",
-  "main": "index.js",
+  "main": "src/index.js",
   "scripts": {
-    "start": "node index.js",
+    "start": "node src/index.js",
+    "test": "node --test tests/*.test.js",
     "test:integration": "node src/test_integration.js"
   },
   "dependencies": {
