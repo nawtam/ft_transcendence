@@ -172,14 +172,14 @@ services:
       JWT_ISSUER: "auth"
       JWT_AUDIENCE: "rpg"
       # Contenu du jeu, monté depuis database/content/universe.
-      UNIVERSE_DIR: /univers/medieval
+      UNIVERSE_DIR: /app/universe/medieval
       # Mot de passe Postgres et clé publique des sessions : lus dans Vault.
       VAULT_ADDR: "http://vault:8200"
       VAULT_ROLE_ID: game-service
       VAULT_SECRET_ID_FILE: /run/vault/secret_id
     volumes:
       - vault-game:/run/vault:ro
-      - ./database/content/universe:/univers:ro
+      - ./database/content/universe:/app/universe:ro
     # Pas de "ports:" : le service n'est joignable que via le gateway (WAF).
     networks:
       - facade
