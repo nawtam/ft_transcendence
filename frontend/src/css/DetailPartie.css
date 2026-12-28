@@ -1,0 +1,113 @@
+.detail-partie__entete {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 240px;
+  margin-bottom: 1.5rem;
+  padding: 1.75rem;
+  overflow: hidden;
+  border: 1px solid var(--gold-30);
+  border-radius: 10px;
+  background:
+    linear-gradient(to top, rgba(10, 6, 3, 0.95), rgba(10, 6, 3, 0.35)),
+    var(--couverture) center 30% / cover;
+}
+
+.detail-partie__ligne {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.25rem;
+}
+
+.detail-partie__titre {
+  font-family: var(--font-display);
+  font-size: 2.2rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--color-gold);
+}
+
+.detail-partie__infos {
+  margin-top: 0.5rem;
+  font-size: 1.1rem;
+}
+
+.detail-partie__grille {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.detail-partie__colonne {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.detail-partie__panneau {
+  padding: 1.5rem;
+}
+
+.detail-partie__recit {
+  margin-top: 0.9rem;
+  font-size: 1.2rem;
+  line-height: 1.6;
+}
+
+.detail-partie__titre-equipe {
+  padding: 1.5rem 1.25rem 0.5rem;
+}
+
+.etapes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  list-style: none;
+  font-size: 1.1rem;
+}
+
+.etape {
+  display: flex;
+  gap: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.etape--reussie {
+  color: var(--color-text);
+}
+
+.etape__icone {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--danger-50);
+  border-radius: 50%;
+  color: var(--color-danger);
+}
+
+.etape--reussie .etape__icone {
+  border-color: var(--success-50);
+  background: var(--success-15);
+  color: var(--color-success);
+}
+
+@media (max-width: 860px) {
+  .detail-partie__grille {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .detail-partie__titre {
+    font-size: 1.7rem;
+  }
+
+  .detail-partie__entete {
+    min-height: 200px;
+    padding: 1.25rem;
+  }
+}

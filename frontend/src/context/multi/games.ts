@@ -1,3 +1,5 @@
+import { apiFetch, lireErreur } from '../../back/client';
+
 export type GameMode = 'cooperatif' | 'chacunPourSoi' | 'equipeVsEquipe';
 
 export type GameVisibility = 'public' | 'prive';
@@ -18,26 +20,27 @@ export interface Game {
   gameId: string;
   universeId: string;
   titre: string;
+  // Id
   hote: string;
+  // null tant que l'API ne renvoie pas `hostUsername`
+  hotePseudo: string | null;
   mode: GameMode;
   visibilite: GameVisibility;
   joueursActuels: number;
   joueursMax: number;
-  narration: string;
-  recompensePA: number;
-  recompenseXP: number;
-  difficulte: number;
   playerIds: string[];
 }
 
 const API = '/api/game';
-const DEFAULT_USER_ID = 'dev-user';
 
 type GameApi = {
   gameId: string;
   mode: GameMode;
   maxPlayers: number;
   hostUserId: string;
+  hostUsername?: string | null;
+  // true une fois la partie lancée
+  started?: boolean;
   visibilite: GameVisibility;
   playerIds: string[];
   titre?: string;
@@ -49,28 +52,16 @@ type GameApi = {
 function mapGame(raw: GameApi, universeIdFallback?: string): Game {
   return {
     gameId: raw.gameId,
-    universeId: raw.universeId || universeIdFallback || 'fantastique',
+    universeId: raw.universeId || universeIdFallback || 'medieval',
     titre: raw.titre || `Partie ${raw.gameId}`,
     hote: raw.hostUserId,
+    hotePseudo: raw.hostUsername || null,
     mode: raw.mode,
     visibilite: raw.visibilite,
     joueursActuels: raw.playerIds?.length ?? 0,
     joueursMax: raw.maxPlayers,
     playerIds: raw.playerIds ?? [],
-    narration: 'Le briefing sera généré par l\'IA.',
-    recompensePA: 0,
-    recompenseXP: 0,
-    difficulte: 1,
   };
-}
-
-async function readError(res: Response): Promise<string> {
-  try {
-    const body = await res.json();
-    return body.error || res.statusText;
-  } catch {
-    return res.statusText;
-  }
 }
 
 export interface NouvellePartie {
@@ -82,32 +73,31 @@ export interface NouvellePartie {
 }
 
 export async function getGamesByUniverse(universeId: string): Promise<Game[]> {
-  const res = await fetch(`${API}/games`);
-  if (!res.ok) throw new Error(await readError(res));
+  const res = await apiFetch(`${API}/games`);
+  if (!res.ok) throw new Error(await lireErreur(res));
   const data = await res.json();
   return (data.games as GameApi[])
+    .filter((g) => g.mode in modeLabels && !g.started)
     .map((g) => mapGame(g, universeId))
-    .filter((g) => !g.universeId || g.universeId === universeId);
+    .filter((g) => g.universeId === universeId);
 }
 
 export async function getGameById(
   gameId: string,
   universeId?: string,
 ): Promise<Game | undefined> {
-  const res = await fetch(`${API}/games/${encodeURIComponent(gameId)}`);
+  const res = await apiFetch(`${API}/games/${encodeURIComponent(gameId)}`);
   if (res.status === 404) return undefined;
-  if (!res.ok) throw new Error(await readError(res));
+  if (!res.ok) throw new Error(await lireErreur(res));
   return mapGame(await res.json(), universeId);
 }
 
 export async function creerPartie(
   universeId: string,
   donnees: NouvellePartie,
-  _hostUserId = DEFAULT_USER_ID,
 ): Promise<Game> {
-  const res = await fetch(`${API}/games`, {
+  const res = await apiFetch(`${API}/games`, {
     method: 'POST',
-    credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       mode: donnees.mode,
@@ -118,37 +108,34 @@ export async function creerPartie(
       universeId,
     }),
   });
-  if (!res.ok) throw new Error(await readError(res));
+  if (!res.ok) throw new Error(await lireErreur(res));
   return mapGame(await res.json(), universeId);
 }
 
 export async function rejoindrePartie(
   gameId: string,
-  options: { userId?: string; password?: string; universeId?: string } = {},
+  options: { password?: string; universeId?: string } = {},
 ): Promise<Game> {
-  const res = await fetch(`${API}/games/${encodeURIComponent(gameId)}/join`, {
+  const res = await apiFetch(`${API}/games/${encodeURIComponent(gameId)}/join`, {
     method: 'POST',
-    credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       password: options.password ?? null,
     }),
   });
-  if (!res.ok) throw new Error(await readError(res));
+  if (!res.ok) throw new Error(await lireErreur(res));
   return mapGame(await res.json(), options.universeId);
 }
 
 export async function rejoindreParCode(
   code: string,
   password?: string,
-  userId = DEFAULT_USER_ID,
 ): Promise<Game | undefined> {
   const gameId = code.trim();
   if (!gameId) return undefined;
   const existing = await getGameById(gameId);
   if (!existing) return undefined;
   return rejoindrePartie(gameId, {
-    userId,
     password,
     universeId: existing.universeId,
   });

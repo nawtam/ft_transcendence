@@ -1,0 +1,399 @@
+/* Briques réutilisées par toutes les pages : mise en page, panneaux, boutons,
+   onglets, champs, avatars. Les pages n'ajoutent que ce qui leur est propre. */
+
+/* ===================== Mise en page ===================== */
+.page-contenu {
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem 4rem;
+}
+
+.entete-page {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  margin-bottom: 1.75rem;
+}
+
+.entete-page__label {
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.entete-page__titre {
+  margin-top: 0.35rem;
+  font-family: var(--font-display);
+  font-size: 2.6rem;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--color-gold);
+}
+
+.entete-page__sous-titre {
+  margin-top: 0.5rem;
+  color: var(--color-text-muted);
+  font-size: 1.05rem;
+}
+
+.lien-retour {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 1.25rem;
+  color: var(--color-gold);
+  font-size: 0.95rem;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.lien-retour:hover {
+  color: var(--color-gold-bright);
+}
+
+/* ===================== Panneau ===================== */
+.panneau {
+  border: 1px solid var(--gold-30);
+  border-radius: 10px;
+  background: var(--bg-82);
+}
+
+.panneau__titre {
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--color-gold-bright);
+}
+
+.etat-vide {
+  padding: 2.5rem 1.5rem;
+  text-align: center;
+  font-size: 1.05rem;
+  font-style: italic;
+  color: var(--color-text-muted);
+}
+
+.message-erreur {
+  color: var(--color-danger);
+  font-size: 0.95rem;
+}
+
+.message-succes {
+  color: var(--color-success);
+  font-size: 0.95rem;
+}
+
+/* ===================== Boutons ===================== */
+.bouton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 40px;
+  padding: 0.5rem 1.1rem;
+  border: 1px solid var(--gold-50);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-gold);
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.bouton:hover:not(:disabled) {
+  border-color: var(--color-gold);
+  background-color: var(--gold-10);
+}
+
+.bouton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.bouton--plein {
+  border-color: transparent;
+  background: linear-gradient(180deg, #e8963a, #c9691f);
+  color: #1a1006;
+  font-weight: 600;
+}
+
+.bouton--plein:hover:not(:disabled) {
+  border-color: transparent;
+  background: linear-gradient(180deg, #f0a54e, #d6772c);
+}
+
+.bouton--violet {
+  border-color: var(--arcane-60);
+  color: var(--color-cosmo);
+}
+
+.bouton--violet:hover:not(:disabled) {
+  border-color: var(--color-cosmo);
+  background-color: var(--arcane-15);
+}
+
+.bouton--danger {
+  border-color: var(--danger-50);
+  color: var(--color-danger);
+}
+
+.bouton--danger:hover:not(:disabled) {
+  border-color: var(--color-danger);
+  background-color: var(--danger-15);
+}
+
+.bouton-icone {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.bouton-icone:hover {
+  background-color: var(--gold-10);
+  color: var(--color-gold-bright);
+}
+
+.bouton-icone--danger:hover {
+  background-color: var(--danger-15);
+  color: var(--color-danger);
+}
+
+/* ===================== Onglets ===================== */
+.onglets {
+  display: flex;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--gold-25);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.onglets::-webkit-scrollbar {
+  display: none;
+}
+
+.onglets__onglet {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.85rem 1.1rem;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.onglets__onglet:hover {
+  color: var(--color-text);
+}
+
+.onglets__onglet:focus-visible {
+  outline-offset: -3px;
+}
+
+.onglets__onglet--actif {
+  border-bottom-color: var(--color-gold);
+  color: var(--color-gold-bright);
+}
+
+.onglets__compte {
+  color: var(--color-text-muted);
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  letter-spacing: 0;
+}
+
+/* Compteur doré : non lus, demandes en attente */
+.compteur {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--color-gold);
+  color: var(--color-bg);
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+/* ===================== Champs ===================== */
+.champ {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.champ label {
+  font-size: 0.95rem;
+  color: var(--color-text-muted);
+}
+
+.champ input,
+.saisie {
+  width: 100%;
+  min-height: 42px;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--gold-30);
+  border-radius: 6px;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-size: 1rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.champ input::placeholder,
+.saisie::placeholder {
+  color: var(--color-text-muted);
+  opacity: 0.7;
+}
+
+.champ input:focus,
+.saisie:focus {
+  outline: none;
+  border-color: var(--color-gold);
+  box-shadow: 0 0 12px var(--gold-25);
+}
+
+/* ===================== Avatar ===================== */
+.avatar-joueur {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: var(--taille, 42px);
+  height: var(--taille, 42px);
+  border-radius: 50%;
+  background: linear-gradient(to bottom right, var(--color-gold), var(--color-ember));
+  color: var(--color-bg);
+  font-family: var(--font-display);
+  font-size: calc(var(--taille, 42px) * 0.42);
+  font-weight: 600;
+}
+
+.avatar-joueur--hors-ligne {
+  background: var(--color-bg-elevated);
+  box-shadow: inset 0 0 0 1px var(--gold-30);
+  color: var(--color-text-muted);
+}
+
+.avatar-joueur__presence {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--color-bg);
+  border-radius: 50%;
+  background: #6b7280;
+}
+
+.avatar-joueur__presence--en-ligne {
+  background: #4ade80;
+}
+
+.avatar-joueur__presence--en-partie {
+  background: var(--color-arcane);
+}
+
+/* ===================== Ligne joueur (amis, demandes, bloqués, invitations) ===================== */
+.liste-joueurs {
+  list-style: none;
+}
+
+.ligne-joueur {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.8rem 1.25rem;
+}
+
+.ligne-joueur + .ligne-joueur {
+  border-top: 1px solid var(--gold-10);
+}
+
+.ligne-joueur__infos {
+  flex: 1;
+  min-width: 0;
+}
+
+.ligne-joueur__pseudo {
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: 1rem;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+a.ligne-joueur__pseudo:hover {
+  color: var(--color-gold-bright);
+}
+
+.ligne-joueur__detail {
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+}
+
+.ligne-joueur__detail em {
+  color: var(--color-cosmo);
+}
+
+.ligne-joueur__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+@media (max-width: 860px) {
+  .page-contenu {
+    padding: 1.75rem 1rem 3rem;
+  }
+
+  .entete-page__titre {
+    font-size: 2rem;
+  }
+}
+
+@media (max-width: 520px) {
+  .ligne-joueur {
+    padding: 0.8rem 0.9rem;
+    gap: 0.7rem;
+  }
+
+  .ligne-joueur--boutons {
+    flex-wrap: wrap;
+  }
+
+  .ligne-joueur--boutons .ligne-joueur__actions {
+    width: 100%;
+    padding-left: calc(42px + 0.7rem);
+  }
+}

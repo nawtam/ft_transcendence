@@ -1,28 +1,14 @@
-.reg-page {
-  min-height: 100vh;
-  padding: 2rem 3rem;
-}
-
-.Transcendence {
-  font-family: var(--font-display);
-  color: var(--color-gold);
-  letter-spacing: 0.05em;
-  text-decoration: none;
-}
-
 .reg-back {
   display: block;
   width: 100%;
   max-width: 520px;
-  margin: 2rem auto 0;
-  margin-top: 80px;
+  margin: 0 auto 1rem;
   text-align: left;
   color: #d9d0c3;
   text-decoration: none;
   font-size: 1.2rem;
   letter-spacing: 0.05em;
   transition: color 0.25s ease;
-
 }
 
 .reg-back:hover {
@@ -52,7 +38,6 @@
 
 .reg-pseudo,
 .reg-mail,
-.reg-dob,
 .reg-mdp {
   display: block;
   font-family: var(--font-display);
@@ -68,7 +53,7 @@
 }
 
 .reg-form input[type="text"],
-.reg-form input[type="date"],
+.reg-form input[type="email"],
 .reg-form input[type="password"] {
   width: 100%;
   background-color: var(--color-bg);
@@ -94,8 +79,8 @@
 
 .reg-cgu {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  align-items: baseline;
+  gap: 0.75rem;
   font-size: 1.3rem;
   color: var(--color-text-muted);
   margin-top: 1rem;
@@ -130,4 +115,24 @@
 .btn-reg-entrer:hover {
   color: #ffffff;
   transform: scale(1.02);
+}
+
+.btn-reg-entrer:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+@media (max-width: 860px) {
+  .reg-form {
+    padding: 2rem 1.25rem;
+  }
+
+  .reg-title {
+    margin-bottom: 2rem;
+    font-size: 2.2rem;
+  }
+
+  .btn-reg-entrer {
+    margin-top: 1.5rem;
+  }
 }

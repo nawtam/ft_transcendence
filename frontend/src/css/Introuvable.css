@@ -1,0 +1,31 @@
+.introuvable {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 70vh;
+  padding: 2rem 1rem;
+  text-align: center;
+}
+
+.introuvable__code {
+  font-family: var(--font-display);
+  font-size: clamp(6rem, 22vw, 11rem);
+  line-height: 1;
+  color: transparent;
+  -webkit-text-stroke: 1px var(--color-gold);
+}
+
+.introuvable__titre {
+  margin-top: 1rem;
+  font-family: var(--font-display);
+  font-size: 1.8rem;
+  font-weight: 600;
+  color: var(--color-gold);
+}
+
+.introuvable__texte {
+  margin: 0.6rem 0 2rem;
+  color: var(--color-text-muted);
+  font-size: 1.15rem;
+}

@@ -1,51 +1,7 @@
-/*
-  succes.css
-  ----------
-  Écrit pour le squelette JSX proposé (succes-header, succes-barre-*,
-  succes-filtres/succes-filtre/succes-toggle, succes-grille/succes-carte,
-  succes-rarete avec les 4 valeurs Commun/Rare/Épique/Légendaire,
-  succes-progression-*). Dépend de refs.css.
-
-  Les icônes (case à cocher / cadenas, trophée du titre) sont générées
-  en CSS pur (::before avec un caractère) en attendant que tu poses tes
-  vraies icônes — remplace-les quand tu veux, le reste du CSS n'a pas
-  besoin de changer.
-*/
-
 .contenu-succes {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-}
-
-/* ===================== En-tête ===================== */
-.succes-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.succes-header h2 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 0.9rem;
-  text-transform: uppercase;
-  letter-spacing: 0.15em;
-  color: var(--color-gold-bright);
-}
-
-.succes-header h2::before {
-  content: "🏆";
-  margin-right: 0.5rem;
-  font-size: 0.8em;
-}
-
-.succes-compteur {
-  font-size: 0.75rem;
-  letter-spacing: 0.05em;
-  color: var(--color-text-muted);
 }
 
 .succes-barre-fond {
@@ -74,11 +30,9 @@
 
 .succes-filtre,
 .succes-toggle {
-  font-family: var(--font-display);
-  font-size: 0.65rem;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  padding: 0.35rem 0.9rem;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  padding: 0.3rem 1rem;
   border-radius: 999px;
   border: 1px solid var(--gold-15);
   background: transparent;
@@ -106,7 +60,7 @@
 .succes-toggle.actif {
   border-color: var(--arcane-60);
   background: var(--arcane-15);
-  color: var(--color-arcane);
+  color: var(--color-cosmo);
 }
 
 /* ===================== Grille de cartes ===================== */
@@ -130,7 +84,7 @@
   grid-template-columns: auto 1fr;
   gap: 0.75rem;
   padding: 0.75rem 0.9rem;
-  border-radius: 0.2rem;
+  border-radius: 6px;
   border: 1px solid var(--gold-15);
   background: var(--bg-60);
   transition: border-color 0.15s ease;
@@ -185,7 +139,7 @@
   gap: 0.5rem;
   flex-wrap: wrap;
   font-family: var(--font-display);
-  font-size: 0.85rem;
+  font-size: 1rem;
 }
 
 .succes-carte.debloque .succes-titre {
@@ -197,10 +151,9 @@
 }
 
 .succes-rarete {
-  font-size: 0.6rem;
+  font-family: var(--font-body);
+  font-size: 0.95rem;
   font-style: italic;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
 }
 
 .succes-rarete.Commun {
@@ -208,7 +161,7 @@
 }
 
 .succes-rarete.Rare {
-  color: var(--color-arcane);
+  color: var(--color-cosmo);
 }
 
 .succes-rarete.Épique {
@@ -220,15 +173,20 @@
 }
 
 .succes-desc {
-  margin: 0.2rem 0 0;
-  font-size: 0.75rem;
-  font-style: italic;
+  margin: 0.15rem 0 0;
+  font-size: 1rem;
+  line-height: 1.35;
   color: var(--color-text-muted);
 }
 
-.succes-carte.debloque .succes-desc {
-  font-style: normal;
-  color: var(--gold-60);
+.succes-recompense {
+  margin-top: 0.2rem;
+  font-size: 0.95rem;
+  color: var(--color-text-muted);
+}
+
+.succes-recompense em {
+  color: var(--color-cosmo);
 }
 
 /* -- Progression (succès verrouillés avec compteur) -- */
@@ -255,7 +213,7 @@
 }
 
 .succes-progression-texte {
-  font-size: 0.65rem;
+  font-size: 0.95rem;
   color: var(--color-text-muted);
   white-space: nowrap;
 }

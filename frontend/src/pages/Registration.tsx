@@ -1,16 +1,19 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useState, type FormEvent } from 'react'
+import { useJoueur } from '../context/JoueurContext'
+import { useTitrePage } from '../utils/useTitrePage'
 import '../css/Registration.css'
 
 function Registration() {
+  useTitrePage('Inscription')
+  const { joueur, recharger } = useJoueur()
+  const de: string = useLocation().state?.de ?? '/'
   const [pseudo, setPseudo] = useState('')
   const [mdp, setMdp] = useState('')
   const [email, setEmail] = useState('')
-  const [dob, setDob] = useState('')
   const [cguAcceptees, setCguAcceptees] = useState(false)
   const [erreur, setErreur] = useState('')
   const [enCours, setEnCours] = useState(false)
-  const navigate = useNavigate()
 
   async function gererSoumission(e: FormEvent) {
     e.preventDefault()
@@ -47,7 +50,8 @@ function Registration() {
         return
       }
 
-      navigate('/')
+      // L'inscription ouvre déjà la session.
+      await recharger()
     } catch {
       setErreur('Impossible de joindre le serveur.')
     } finally {
@@ -55,42 +59,48 @@ function Registration() {
     }
   }
 
+  if (joueur) return <Navigate to={de} replace />
+
   return (
-    <div>
-      <header className="header">
-        <span className="Transcendence">Transcendence</span>
-      </header>
-      <Link to="/Connexion" className="reg-back">← Retour</Link>
+    <div className="page-compte">
+      <Link to="/connexion" className="reg-back">← Retour</Link>
 
       <form className="reg-form" onSubmit={gererSoumission}>
         <h1 className="reg-title">Inscription</h1>
-        <span className="reg-pseudo">Pseudo</span>
+        <label className="reg-pseudo" htmlFor="inscription-pseudo">Pseudo</label>
         <input
+          id="inscription-pseudo"
           type="text"
-          placeholder="nom de jeu"
+          placeholder="Nom d'aventurier"
+          autoComplete="username"
+          required
+          minLength={3}
+          maxLength={32}
+          pattern="[A-Za-z0-9_\-]+"
+          title="Lettres sans accent, chiffres, tiret et tiret bas"
           value={pseudo}
           onChange={(e) => setPseudo(e.target.value)}
         />
 
-        <span className="reg-mail">mail</span>
+        <label className="reg-mail" htmlFor="inscription-mail">Email</label>
         <input
-          type="text"
-          placeholder="email@"
+          id="inscription-mail"
+          type="email"
+          placeholder="toi@exemple.fr"
+          autoComplete="email"
+          required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
 
-        <span className="reg-dob">Date de naissance</span>
+        <label className="reg-mdp" htmlFor="inscription-mdp">Mot de passe</label>
         <input
-          type="date"
-          value={dob}
-          onChange={(e) => setDob(e.target.value)}
-        />
-
-        <span className="reg-mdp">Mot de passe</span>
-        <input
+          id="inscription-mdp"
           type="password"
-          placeholder="••••••••"
+          placeholder="8 caractères minimum"
+          autoComplete="new-password"
+          required
+          minLength={8}
           value={mdp}
           onChange={(e) => setMdp(e.target.value)}
         />
@@ -102,10 +112,13 @@ function Registration() {
             required
             onChange={(e) => setCguAcceptees(e.target.checked)}
           />
-          J'accepte les <Link to="/conditions-generales" className="cg-link">conditions générales</Link>
+          <span>
+            J'accepte les <Link to="/conditions-generales" className="cg-link">conditions d'utilisation</Link> et
+            la <Link to="/politique-confidentialite" className="cg-link">politique de confidentialité</Link>
+          </span>
         </label>
 
-        {erreur ? <p>{erreur}</p> : null}
+        {erreur ? <p className="message-erreur" role="alert">{erreur}</p> : null}
 
         <button className="btn-reg-entrer" type="submit" disabled={enCours}>
           {enCours ? 'Création…' : 'Entrer'}

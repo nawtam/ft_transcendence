@@ -1,76 +1,84 @@
-import { useState } from 'react';
+import type { Attribut, Personnage } from '../context/multi/Personnages';
 import '../css/multi/Repartitionstats.css';
 
-interface Attribut {
-  cle: string;
-  nom: string;
-  base: number;
-}
+export type Bonus = Record<Attribut, number>;
 
-const ATTRIBUTS: Attribut[] = [
-  { cle: 'force', nom: 'Force', base: 10 },
-  { cle: 'agilite', nom: 'Agilité', base: 5 },
-  { cle: 'intelligence', nom: 'Intelligence', base: 5 },
-];
+export const BONUS_VIDE: Bonus = { force: 0, agilite: 0, intelligence: 0, charisme: 0 };
 
-const POINTS_DISPONIBLES = 5;
+const NOMS: Record<Attribut, string> = {
+  force: 'Force',
+  agilite: 'Agilité',
+  intelligence: 'Intelligence',
+  charisme: 'Charisme',
+};
+const ATTRIBUTS = Object.keys(NOMS) as Attribut[];
+
 const BONUS_MAX_PAR_ATTRIBUT = 3;
 
-// NB : purement local pour l'instant (pas de back). La répartition finale n'est
-// pas encore remontée à useLobby/useLobbyContext — à brancher plus tard si elle
-// doit être visible par les autres joueurs ou envoyée au serveur.
-export default function RepartitionStats() {
-  const [bonus, setBonus] = useState<Record<string, number>>(
-    Object.fromEntries(ATTRIBUTS.map((attribut) => [attribut.cle, 0])),
-  );
+interface RepartitionStatsProps {
+  personnage: Personnage;
+  bonus: Bonus;
+  onChanger: (bonus: Bonus) => void;
+  // Une fois prêt changement stat impossible
+  verrouille: boolean;
+}
 
+export default function RepartitionStats({
+  personnage,
+  bonus,
+  onChanger,
+  verrouille,
+}: RepartitionStatsProps) {
   const pointsUtilises = Object.values(bonus).reduce((total, valeur) => total + valeur, 0);
-  const pointsRestants = POINTS_DISPONIBLES - pointsUtilises;
-
-  const modifier = (cle: string, delta: number) => {
-    setBonus((precedent) => {
-      const valeurActuelle = precedent[cle];
-      const nouvelleValeur = valeurActuelle + delta;
-
-      if (nouvelleValeur < 0 || nouvelleValeur > BONUS_MAX_PAR_ATTRIBUT) return precedent;
-      if (delta > 0 && pointsRestants <= 0) return precedent;
-
-      return { ...precedent, [cle]: nouvelleValeur };
-    });
-  };
+  const pointsRestants = personnage.points - pointsUtilises;
 
   return (
     <div className="repartition-stats">
       <div className="repartition-stats__entete">
-        <p className="repartition-stats__titre">Affiner les statistiques</p>
+        <p className="panneau-briefing__sous-titre">Affiner les statistiques</p>
         <span className="repartition-stats__points">
-          {pointsUtilises}/{POINTS_DISPONIBLES} points — +{BONUS_MAX_PAR_ATTRIBUT} par attribut
+          {pointsRestants} {pointsRestants > 1 ? 'points restants' : 'point restant'}, +
+          {BONUS_MAX_PAR_ATTRIBUT} max par attribut
         </span>
       </div>
 
-      {ATTRIBUTS.map((attribut) => (
-        <div key={attribut.cle} className="repartition-stats__ligne">
-          <span className="repartition-stats__nom">{attribut.nom}</span>
-          <div className="repartition-stats__controle">
-            <button
-              type="button"
-              onClick={() => modifier(attribut.cle, -1)}
-              disabled={bonus[attribut.cle] === 0}
-            >
-              −
-            </button>
-            <span className="repartition-stats__valeur">{attribut.base + bonus[attribut.cle]}</span>
-            <button
-              type="button"
-              onClick={() => modifier(attribut.cle, 1)}
-              disabled={bonus[attribut.cle] === BONUS_MAX_PAR_ATTRIBUT || pointsRestants === 0}
-            >
-              +
-            </button>
+      {ATTRIBUTS.map((attribut) => {
+        const base = personnage.statsDeBase[attribut];
+        const valeur = base + bonus[attribut];
+        const modifier = (delta: number) =>
+          onChanger({ ...bonus, [attribut]: bonus[attribut] + delta });
+
+        return (
+          <div key={attribut} className="repartition-stats__ligne">
+            <span className="repartition-stats__nom">{NOMS[attribut]}</span>
+            <div className="repartition-stats__controle">
+              <button
+                type="button"
+                aria-label={`Retirer un point en ${NOMS[attribut]}`}
+                onClick={() => modifier(-1)}
+                disabled={verrouille || bonus[attribut] === 0}
+              >
+                −
+              </button>
+              <span className="repartition-stats__valeur">{valeur}</span>
+              <button
+                type="button"
+                aria-label={`Ajouter un point en ${NOMS[attribut]}`}
+                onClick={() => modifier(1)}
+                disabled={
+                  verrouille ||
+                  pointsRestants <= 0 ||
+                  bonus[attribut] >= BONUS_MAX_PAR_ATTRIBUT ||
+                  valeur >= personnage.statMax
+                }
+              >
+                +
+              </button>
+            </div>
+            <span className="repartition-stats__base">base {base}</span>
           </div>
-          <span className="repartition-stats__base">(base {attribut.base})</span>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

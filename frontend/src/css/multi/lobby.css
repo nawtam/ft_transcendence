@@ -12,9 +12,9 @@
   --rayon: 10px;
 
   position: relative;
-  min-height: 100vh;
+  min-height: calc(100vh - var(--hauteur-header));
   color: var(--texte-clair);
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: var(--font-body);
   background-color: #0d0a08;
   background-image:
     linear-gradient(180deg, rgba(8, 6, 5, 0.94) 0%, rgba(8, 6, 5, 0.88) 30%, rgba(8, 6, 5, 0.7) 65%, rgba(8, 6, 5, 0.45) 100%),
@@ -22,15 +22,6 @@
   background-size: cover;
   background-position: center bottom;
   background-repeat: no-repeat;
-}
-
-.page-lobby--introuvable {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  background-color: #0d0a08;
 }
 
 .page-lobby__contenu {
@@ -46,10 +37,9 @@
 
 .page-lobby__titre-univers {
   margin: 0 0 10px;
-  font-family: 'Cinzel', 'Cormorant Garamond', serif;
+  font-family: var(--font-display);
   font-size: 2.4rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-weight: 600;
   color: var(--or);
 }
 
@@ -63,7 +53,7 @@
   border-radius: 999px;
   color: var(--texte-attenue);
   font-style: italic;
-  font-size: 0.85rem;
+  font-size: 1.05rem;
 }
 
 .page-lobby__grille {
@@ -97,54 +87,25 @@
 
 .panneau-briefing__titre {
   margin: 0;
-  font-family: 'Cinzel', 'Cormorant Garamond', serif;
+  font-family: var(--font-display);
   font-size: 1.5rem;
   color: var(--or);
 }
 
 .panneau-briefing__narration {
   margin: 0;
-  font-style: italic;
+  font-size: 1.1rem;
   color: var(--texte-clair);
   line-height: 1.5;
 }
 
-.panneau-briefing__recompenses {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  font-size: 0.85rem;
-  color: var(--texte-attenue);
-}
-.panneau-briefing__recompenses strong {
-  color: var(--or-clair);
-  font-weight: 600;
-}
-
 .panneau-briefing__difficulte {
-  padding: 3px 10px;
+  margin-left: 10px;
+  padding: 2px 10px;
   border: 1px solid var(--bordure-carte);
   border-radius: 999px;
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.panneau-briefing__info {
-  font-size: 0.78rem;
-  color: var(--texte-attenue);
-}
-.panneau-briefing__info summary {
-  cursor: pointer;
-  color: var(--texte-attenue);
-}
-.panneau-briefing__info summary:hover {
-  color: var(--texte-clair);
-}
-.panneau-briefing__info p {
-  margin: 8px 0 0;
+  font-size: 0.9rem;
+  white-space: nowrap;
 }
 
 .panneau-briefing__section {
@@ -157,9 +118,7 @@
 
 .panneau-briefing__sous-titre {
   margin: 0;
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 1rem;
   color: var(--texte-attenue);
 }
 
@@ -172,27 +131,26 @@
 }
 .mode-fige__nom {
   margin: 0 0 4px;
-  font-family: 'Cinzel', 'Cormorant Garamond', serif;
-  font-size: 0.95rem;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
   color: var(--or-clair);
-  text-transform: uppercase;
 }
 .mode-fige__description {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 1rem;
   color: var(--texte-attenue);
 }
 
 .grille-personnages {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
   gap: 12px;
 }
 
 .panneau-briefing__chargement {
   grid-column: 1 / -1;
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 1rem;
   font-style: italic;
   color: var(--texte-attenue);
 }
@@ -207,7 +165,7 @@
   border-radius: var(--rayon);
   padding: 22px;
   position: sticky;
-  top: 20px;
+  top: calc(var(--hauteur-header) + 20px);
 }
 
 .panneau-joueurs__entete {
@@ -223,7 +181,7 @@
   color: var(--texte-attenue);
 }
 .panneau-joueurs__compte {
-  font-size: 0.78rem;
+  font-size: 1rem;
   color: var(--or-clair);
 }
 
@@ -249,10 +207,9 @@
 .bouton-lancer {
   padding: 11px 16px;
   border-radius: 6px;
-  font-family: inherit;
-  font-size: 0.8rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  letter-spacing: 0.03em;
   cursor: pointer;
   transition: background-color 0.15s ease, opacity 0.15s ease;
 }
@@ -262,8 +219,14 @@
   border: 1px solid var(--or);
   color: var(--or-clair);
 }
-.bouton-pret:hover {
+.bouton-pret:hover:not(:disabled) {
   background-color: rgba(202, 161, 83, 0.12);
+}
+
+.bouton-pret:disabled {
+  border-color: var(--bordure-carte);
+  color: var(--texte-attenue);
+  cursor: not-allowed;
 }
 
 .bouton-lancer {
@@ -280,6 +243,76 @@
   font-weight: 400;
 }
 
+.page-lobby__coupure {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-bottom: 22px;
+  padding: 12px 18px;
+  border: 1px solid var(--danger-50);
+  border-radius: var(--rayon);
+  background-color: rgba(28, 20, 14, 0.9);
+}
+
+.panneau-briefing__objectif {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fiche-personnage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-left: 2px solid var(--or);
+  background-color: rgba(20, 15, 11, 0.5);
+  font-size: 1.05rem;
+  line-height: 1.45;
+}
+.fiche-personnage strong {
+  color: var(--or-clair);
+  font-weight: 600;
+}
+
+.panneau-joueurs__inviter {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.panneau-joueurs__attente {
+  text-align: center;
+  font-size: 1rem;
+  font-style: italic;
+  color: var(--texte-attenue);
+}
+
+.code-partie {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 6px 6px 6px 12px;
+  border: 1px dashed var(--bordure-carte);
+  border-radius: 6px;
+}
+.code-partie__label {
+  font-size: 0.9rem;
+  color: var(--texte-attenue);
+}
+.code-partie__code {
+  grid-row: 2;
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+  color: var(--texte-clair);
+}
+.code-partie .bouton-icone {
+  grid-row: 1 / 3;
+  grid-column: 2;
+}
+
 @media (max-width: 860px) {
   .page-lobby__grille {
     grid-template-columns: 1fr;
@@ -288,6 +321,12 @@
     position: static;
   }
   .page-lobby__contenu {
-    padding: 28px 20px 50px;
+    padding: 24px 16px 50px;
+  }
+  .panneau-briefing {
+    padding: 20px 18px;
+  }
+  .grille-personnages {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

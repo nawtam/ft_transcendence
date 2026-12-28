@@ -1,356 +1,289 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { useJoueur } from '../context/JoueurContext';
-import '../css/profil/refs.css';
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { Ban, Mail, Settings, UserMinus, UserPlus } from 'lucide-react';
+import { getHistorique, getProfil, getSucces } from '../back/joueurs';
+import type { PartieTerminee, ProfilJoueur, Succes } from '../back/types';
+import Avatar from '../composants/Avatar';
+import { labelsPresence } from '../composants/LigneJoueur';
+import ListeSucces from '../composants/ListeSucces';
+import ModaleConfirmation from '../composants/ModaleConfirmation';
+import Onglets from '../composants/Onglets';
+import { useJoueurConnecte } from '../context/JoueurContext';
+import { modeLabels } from '../context/multi/games';
+import { universes } from '../context/multi/universe';
+import { useSocial } from '../context/SocialContext';
+import { dateCourte, duree, moisAnnee } from '../utils/dates';
+import { labelsResultat } from '../utils/resultats';
+import { useTitrePage } from '../utils/useTitrePage';
 import '../css/profil/page.css';
 import '../css/profil/banner.css';
-import '../css/profil/solo.css';
 import '../css/profil/multi.css';
-import '../css/profil/succes.css';
-import '../css/profil/quetes.css';
 
-interface Parties {
-  univers: string;
-  mode: string;
-  perso: string;
-  resultat: string;
+interface Donnees {
+  profil: ProfilJoueur;
+  historique: PartieTerminee[];
+  succes: Succes[];
 }
 
-interface Succes {
-  id: string;
-  titre: string;
-  rarete: 'Commun' | 'Rare' | 'Épique' | 'Légendaire';
-  categorie: string;
-  debloque: boolean;
-  description: string;
-  progression?: { actuel: number; but: number };
-}
+// /profil : le mien. /profil/:pseudo : celui d'un autre joueur.
+export default function Profil() {
+  const moi = useJoueurConnecte();
+  const pseudo = useParams<{ pseudo: string }>().pseudo ?? moi.pseudo;
+  const cestMoi = pseudo.toLowerCase() === moi.pseudo.toLowerCase();
+  useTitrePage(cestMoi ? 'Mon profil' : pseudo);
 
-interface Quete {
-  id: string;
-  nom: string;
-  description: string;
-  pa: number;
-  xp: number;
-  actuel: number;
-  but: number;
-}
+  // undefined = chargement, null = joueur inconnu
+  const [donnees, setDonnees] = useState<Donnees | null | undefined>(undefined);
+  const [erreur, setErreur] = useState('');
+  const [onglet, setOnglet] = useState<'parcours' | 'succes'>('parcours');
 
-const questesJournalieres: Quete[] = [
-  { id: 'qj1', nom: 'Souffle quotidien', description: 'Se connecter et réclamer le coffre journalier.', pa: 2, xp: 50, actuel: 1, but: 1 },
-  { id: 'qj2', nom: "Compagnon d'armes", description: 'Terminer 1 partie multijoueur.', pa: 3, xp: 120, actuel: 1, but: 1 },
-  { id: 'qj3', nom: 'Fil narratif', description: 'Faire 5 choix narratifs en solo.', pa: 2, xp: 80, actuel: 3, but: 5 },
-  { id: 'qj4', nom: 'Main chanceuse', description: 'Réussir 3 jets de dés.', pa: 2, xp: 60, actuel: 1, but: 3 },
-];
+  useEffect(() => {
+    let annule = false;
+    setDonnees(undefined);
+    setErreur('');
+    setOnglet('parcours');
+    Promise.all([getProfil(pseudo), getHistorique(pseudo), getSucces(pseudo)])
+      .then(([profil, historique, succes]) => {
+        if (!annule) setDonnees(profil && { profil, historique, succes });
+      })
+      .catch(() => {
+        if (!annule) setErreur('Impossible de charger ce profil.');
+      });
+    return () => {
+      annule = true;
+    };
+  }, [pseudo]);
 
-const questesHebdomadaires: Quete[] = [
-  { id: 'qh1', nom: 'Tour des mondes', description: 'Jouer une partie dans 3 univers différents.', pa: 8, xp: 400, actuel: 2, but: 3 },
-  { id: 'qh2', nom: "Vétéran de l'arène", description: 'Remporter 5 parties multijoueur.', pa: 10, xp: 600, actuel: 3, but: 5 },
-  { id: 'qh3', nom: 'Archiviste', description: "Collecter 4 objets d'histoire.", pa: 6, xp: 300, actuel: 1, but: 4 },
-];
-
-function GroupeQuetes({ titre, quetes }: { titre: string; quetes: Quete[] }) {
-  return (
-    <div className="groupe-quetes">
-      <h3 className="titre-groupe-quetes">{titre}</h3>
-      <ul className="liste-quetes">
-        {quetes.map((q) => {
-          const terminee = q.actuel >= q.but;
-          const pourcentage = Math.min(100, (q.actuel / q.but) * 100);
-          return (
-            <li key={q.id} className={`quete-carte ${terminee ? 'terminee' : ''}`}>
-              <div className="quete-entete">
-                <div className="quete-texte">
-                  <p className="quete-nom">{q.nom}</p>
-                  <p className="quete-desc">{q.description}</p>
-                </div>
-                <div className="quete-recompenses">
-                  <span className="recompense-pa">{q.pa} PA</span>
-                  <span className="recompense-xp">{q.xp} XP</span>
-                </div>
-              </div>
-              <div className="quete-progression">
-                <div className="quete-progression-barre-fond">
-                  <div
-                    className="quete-progression-barre"
-                    style={{ width: `${pourcentage}%` }}
-                  ></div>
-                </div>
-                <span className="quete-progression-texte">
-                  {q.actuel} / {q.but}
-                </span>
-                {terminee && <span className="quete-terminee-icone"></span>}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
-
-function Profil() {
-  const { joueur, pret } = useJoueur();
-  const [ongletActif, setOngletActif] = useState('perso');
-  const [categorieActive, setCategorieActive] = useState('Tous');
-  const [seulementADebloquer, setSeulementADebloquer] = useState(false);
-
-  const parties: Parties[] = [
-    { univers: 'cyberpunk', mode: 'Coop', perso: 'barman', resultat: 'Victoire' },
-    { univers: 'Médiéval', mode: 'TeamVsTeam', perso: 'Garde', resultat: 'Défaite' },
-    { univers: 'Fantastique', mode: 'coop', perso: 'Sorcier', resultat: 'Victoire' },
-    { univers: 'Pirate', mode: 'Solo', perso: 'Capitaine', resultat: 'Victoire' },
-  ];
-
-  const succesCategories = ['Tous', 'Aventure', 'Multijoueur', 'Exploration', 'Collection', 'Maîtrise'];
-  const succesListe: Succes[] = [
-    { id: 's1', titre: 'Premier Souffle', rarete: 'Commun', categorie: 'Exploration', debloque: true, description: '' },
-    { id: 's2', titre: 'Éveil des Runes', rarete: 'Commun', categorie: 'Aventure', debloque: true, description: '' },
-    { id: 's3', titre: "Marcheur d'Ombres", rarete: 'Commun', categorie: 'Aventure', debloque: true, description: '' },
-    { id: 's4', titre: 'Porteur de Lumière', rarete: 'Commun', categorie: 'Aventure', debloque: true, description: '' },
-    { id: 's5', titre: 'Voix du Destin', rarete: 'Rare', categorie: 'Aventure', debloque: true, description: '' },
-    { id: 's6', titre: 'Chasseur de Dragons', rarete: 'Épique', categorie: 'Aventure', debloque: false, description: 'Vaincre le Dragon Céleste en Fantastique.', progression: { actuel: 0, but: 1 } },
-    { id: 's7', titre: 'Élu du Voile', rarete: 'Légendaire', categorie: 'Aventure', debloque: false, description: 'Débloquer la fin secrète d\'une campagne.' },
-    { id: 's8', titre: 'Effet Domino', rarete: 'Épique', categorie: 'Aventure', debloque: false, description: 'Obtenir 3 fins alternatives différentes.', progression: { actuel: 1, but: 3 } },
-    { id: 's9', titre: 'Chroniqueur', rarete: 'Rare', categorie: 'Aventure', debloque: false, description: 'Terminer 10 épisodes solo.', progression: { actuel: 4, but: 10 } },
-  ];
-
-  const succesFiltres = succesListe.filter(
-    (s) =>
-      (categorieActive === 'Tous' || s.categorie === categorieActive) &&
-      (!seulementADebloquer || !s.debloque),
-  );
-
-  const nbDebloques = succesListe.filter((s) => s.debloque).length;
-  const pourcentageSucces = Math.round((nbDebloques / succesListe.length) * 100);
-
-  if (!pret) return null;
-
-  const pourcentagePV = (joueur.pv / joueur.pvMax) * 100;
-  const pourcentageEN = (joueur.energie / joueur.energieMax) * 100;
-  const pourcentageXP = (joueur.xpActuel / joueur.xpTotal) * 100;
-
-  return (
-    <div>
-      <header className="header">
-        <span className="Transcendence">Transcendence</span>
-      </header>
-      <div className="p-page">
-        <Link to="/" className="btn-retour">
-          ← Retour
+  if (erreur) return <p className="page-contenu etat-vide">{erreur}</p>;
+  if (donnees === undefined) return null;
+  if (donnees === null) {
+    return (
+      <main className="page-contenu etat-vide">
+        <p>Aucun joueur ne s'appelle « {pseudo} ».</p>
+        <Link to="/amis" className="lien-retour">
+          Retour à tes amis
         </Link>
+      </main>
+    );
+  }
 
-        <main className="box-main">
-          <div className="p-player-info">
-            <div className="p-avatar-wrapper">
-              <span className="p-stat-or">{joueur.or} Or</span>
-              <span className="p-stat-action">{joueur.action} Points d'action</span>
-              <span className="p-player-rank">{joueur.rank}</span>
-              <div className="p-avatar">
-                {(joueur.pseudo.charAt(0) || '?').toUpperCase()}
-              </div>
-              <div className="p-level-badge">Niv. {joueur.niveau}</div>
-            </div>
+  const { profil, historique, succes } = donnees;
+  const nombreDebloques = succes.filter((s) => s.debloque).length;
 
-            <span className="p-player-pseudo">{joueur.pseudo || '—'}</span>
-            <span className="p-player-classe">{joueur.classe}</span>
-
-            <div className="p-player-xp-row">
-              <div className="p-xp-barre-fond">
-                <div
-                  className="p-xp-barre-remplie"
-                  style={{ width: `${pourcentageXP}%` }}
-                ></div>
-              </div>
-            </div>
-
-            <div className="profil-txt-xp">
-              <span className="p-xp-text">Expérience</span>
-              <span className="p-xp-text">
-                {joueur.xpActuel}/{joueur.xpTotal}
-              </span>
-            </div>
+  return (
+    <main className="page-contenu">
+      <div className="box-main">
+        <header className="banniere">
+          <Avatar pseudo={profil.pseudo} taille={96} presence={cestMoi ? undefined : profil.presence} />
+          <div className="banniere__infos">
+            <h1 className="banniere__pseudo">{profil.pseudo}</h1>
+            <span className="banniere__titre">{profil.titre}</span>
+            <p className="banniere__details">
+              {!cestMoi && `${labelsPresence[profil.presence]} · `}
+              {profil.nombreAmis} {profil.nombreAmis > 1 ? 'amis' : 'ami'}
+              {profil.inscritLe && ` · Inscription en ${moisAnnee(profil.inscritLe)}`}
+            </p>
           </div>
-
-          <div className="barre-onglets">
-            <div className="section-perso" onClick={() => setOngletActif('perso')}>
-              Solo
-            </div>
-            <div className="section-multi" onClick={() => setOngletActif('multi')}>
-              Multijoueur
-            </div>
-            <div className="section-succes" onClick={() => setOngletActif('succes')}>
-              Succès
-            </div>
-            <div className="section-quetes" onClick={() => setOngletActif('quetes')}>
-              Quêtes
-            </div>
-          </div>
-
-          <div className="zone-contenu">
-            {ongletActif === 'perso' && (
-              <div className="contenu-perso">
-                <div className="stat-perso">
-                  <div className="stat-force">
-                    {joueur.force}
-                    <span>Force</span>
-                  </div>
-                  <div className="stat-agilite">
-                    {joueur.agilite}
-                    <span>Agilité</span>
-                  </div>
-                  <div className="stat-endurance">
-                    {joueur.endurance}
-                    <span>Endurance</span>
-                  </div>
-                  <div className="stat-intelligent">
-                    {joueur.intelligence}
-                    <span>Intélligence</span>
-                  </div>
-                </div>
-
-                <div className="profil-vitality">
-                  <p className="title-pv">Point de vie</p>
-                  <p className="profil-pv">
-                    {joueur.pv} / {joueur.pvMax}
-                  </p>
-                  <div className="pv-barre" style={{ width: `${pourcentagePV}%` }}></div>
-                  <p className="title-energie">Energie</p>
-                  <p className="profil-energie">
-                    {joueur.energie} / {joueur.energieMax}
-                  </p>
-                  <div className="energie-barre" style={{ width: `${pourcentageEN}%` }}></div>
-                </div>
-
-                <div className="profil-inventaire">
-                  <span className="title-inventaire">inventaire</span>
-                  <span className="plus-tard">a faire</span>
-                </div>
-              </div>
-            )}
-
-            {ongletActif === 'multi' && (
-              <div className="contenu-multi">
-                <div className="stat-multi">
-                  <div className="palmares">
-                    <h2>Palmarès</h2>
-                    <div className="victoires">
-                      <span>Victoires</span>
-                    </div>
-                    <div className="Defaites">
-                      <span>Défaites</span>
-                    </div>
-                    <div className="heures-de-jeu">
-                      <span>Heures</span>
-                    </div>
-                  </div>
-
-                  <section className="Historique">
-                    <h2 className="title-historique">Historique</h2>
-                    <ul className="multi-historique">
-                      {parties.map((partie, index) => (
-                        <li key={index} className="multi-partie">
-                          <span className="multi-univers">{partie.univers}</span>
-                          <span className="p-perso">{partie.perso}</span>
-                          <span className="p-mode">{partie.mode}</span>
-                          <span
-                            className={`multi-resultat ${
-                              partie.resultat === 'Victoire' ? 'Victoire' : 'Défaite'
-                            }`}
-                          >
-                            {partie.resultat}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                </div>
-              </div>
-            )}
-
-            {ongletActif === 'succes' && (
-              <div className="contenu-succes">
-                <div className="succes-header">
-                  <h2>Succès</h2>
-                  <span className="succes-compteur">
-                    {nbDebloques} / {succesListe.length} débloqués — {pourcentageSucces}%
-                  </span>
-                </div>
-
-                <div className="succes-barre-fond">
-                  <div className="succes-barre" style={{ width: `${pourcentageSucces}%` }}></div>
-                </div>
-
-                <div className="succes-filtres">
-                  {succesCategories.map((cat) => (
-                    <button
-                      key={cat}
-                      className={`succes-filtre ${categorieActive === cat ? 'actif' : ''}`}
-                      onClick={() => setCategorieActive(cat)}
-                    >
-                      {cat}
-                    </button>
-                  ))}
-                  <button
-                    className={`succes-toggle ${seulementADebloquer ? 'actif' : ''}`}
-                    onClick={() => setSeulementADebloquer(!seulementADebloquer)}
-                  >
-                    À débloquer
-                  </button>
-                </div>
-
-                <ul className="succes-grille">
-                  {succesFiltres.map((s) => (
-                    <li
-                      key={s.id}
-                      className={`succes-carte ${s.debloque ? 'debloque' : 'verrouille'}`}
-                    >
-                      <span className="succes-etat"></span>
-                      <div className="succes-infos">
-                        <p className="succes-titre">
-                          {s.titre}{' '}
-                          <span className={`succes-rarete ${s.rarete}`}>{s.rarete}</span>
-                        </p>
-                        <p className="succes-desc">
-                          {s.debloque ? 'Débloqué' : s.description}
-                        </p>
-                        {!s.debloque && s.progression && (
-                          <div className="succes-progression">
-                            <div className="succes-progression-barre-fond">
-                              <div
-                                className="succes-progression-barre"
-                                style={{
-                                  width: `${(s.progression.actuel / s.progression.but) * 100}%`,
-                                }}
-                              ></div>
-                            </div>
-                            <span className="succes-progression-texte">
-                              {s.progression.actuel} / {s.progression.but}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {ongletActif === 'quetes' && (
-              <div className="contenu-quetes">
-                <div className="quetes-header">
-                  <h2>Quêtes &amp; défis</h2>
-                  <span className="quetes-reset">Réinitialisation dans 6h</span>
-                </div>
-                <GroupeQuetes titre="Défis journaliers" quetes={questesJournalieres} />
-                <GroupeQuetes titre="Défis hebdomadaires" quetes={questesHebdomadaires} />
-              </div>
+          <div className="banniere__actions">
+            {cestMoi ? (
+              <Link to="/parametres" className="bouton">
+                <Settings size={16} />
+                Modifier
+              </Link>
+            ) : (
+              <ActionsRelation profil={profil} />
             )}
           </div>
-        </main>
+        </header>
+
+        <Onglets
+          label="Profil"
+          actif={onglet}
+          onChanger={setOnglet}
+          onglets={[
+            { valeur: 'parcours', label: 'Parcours' },
+            {
+              valeur: 'succes',
+              label: (
+                <>
+                  Succès <span className="onglets__compte">{nombreDebloques}/{succes.length}</span>
+                </>
+              ),
+            },
+          ]}
+        />
+
+        <div className="zone-contenu">
+          {onglet === 'parcours' ? (
+            <Parcours profil={profil} historique={historique} />
+          ) : (
+            <ListeSucces succes={succes} />
+          )}
+        </div>
       </div>
+    </main>
+  );
+}
+
+function Parcours({ profil, historique }: { profil: ProfilJoueur; historique: PartieTerminee[] }) {
+  const { parties, victoires, defaites, dureeSec } = profil.statistiques;
+
+  return (
+    <div className="stat-multi">
+      <section className="palmares" aria-label="Palmarès">
+        <h2>Palmarès</h2>
+        <div className="palmares__case">
+          <strong>{parties}</strong>
+          <span>Parties</span>
+        </div>
+        <div className="palmares__case palmares__case--victoires">
+          <strong>{victoires}</strong>
+          <span>{victoires > 1 ? 'Victoires' : 'Victoire'}</span>
+        </div>
+        <div className="palmares__case palmares__case--defaites">
+          <strong>{defaites}</strong>
+          <span>{defaites > 1 ? 'Défaites' : 'Défaite'}</span>
+        </div>
+        <div className="palmares__case">
+          <strong>{duree(dureeSec)}</strong>
+          <span>De jeu</span>
+        </div>
+      </section>
+
+      <section className="historique">
+        <h2 className="panneau__titre">Dernières parties</h2>
+        {historique.length === 0 ? (
+          <p className="etat-vide">Aucune partie récente à afficher.</p>
+        ) : (
+          <ul className="multi-historique">
+            {historique.map((partie) => {
+              const participant = partie.participants.find((p) => p.joueur.id === profil.id);
+              const resultat = participant?.resultat ?? partie.resultat;
+              return (
+                <li key={partie.id}>
+                  <Link to={`/historique/${partie.id}`} className="multi-partie">
+                    <span className="multi-partie__corps">
+                      <span className="multi-partie__titre">{partie.titre}</span>
+                      <span className="multi-partie__details">
+                        {universes[partie.universeId].nom} · {modeLabels[partie.mode]}
+                        {participant && ` · ${participant.personnage}`}
+                      </span>
+                    </span>
+                    <span className="multi-partie__date">{dateCourte(partie.joueLe)}</span>
+                    <span className={`multi-resultat multi-resultat--${resultat}`}>
+                      {labelsResultat[resultat]}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }
 
-export default Profil;
+function ActionsRelation({ profil }: { profil: ProfilJoueur }) {
+  const social = useSocial();
+  const [erreur, setErreur] = useState('');
+  const [confirmation, setConfirmation] = useState<'retirer' | 'bloquer' | null>(null);
+
+  const estAmi = social.amis.some((ami) => ami.id === profil.id);
+  const estBloque = social.bloques.some((joueur) => joueur.id === profil.id);
+  const demande = social.demandes.find((d) => d.joueur.id === profil.id);
+
+  const agir = (action: () => Promise<unknown>) => async () => {
+    setErreur('');
+    try {
+      await action();
+    } catch (err) {
+      setErreur(err instanceof Error ? err.message : 'Action impossible.');
+    }
+  };
+
+  if (estBloque) {
+    return (
+      <button type="button" className="bouton" onClick={agir(() => social.debloquerJoueur(profil.id))}>
+        Débloquer
+      </button>
+    );
+  }
+
+  return (
+    <>
+      {estAmi && (
+        <>
+          <Link to={`/messages/${profil.pseudo}`} className="bouton bouton--plein">
+            <Mail size={16} />
+            Écrire
+          </Link>
+          <button
+            type="button"
+            className="bouton-icone"
+            aria-label={`Retirer ${profil.pseudo} de tes amis`}
+            title="Retirer de tes amis"
+            onClick={() => setConfirmation('retirer')}
+          >
+            <UserMinus size={18} />
+          </button>
+        </>
+      )}
+      {!estAmi && !demande && (
+        <button
+          type="button"
+          className="bouton bouton--plein"
+          onClick={agir(() => social.envoyerDemande(profil.pseudo))}
+        >
+          <UserPlus size={16} />
+          Ajouter en ami
+        </button>
+      )}
+      {demande?.sens === 'recue' && (
+        <button
+          type="button"
+          className="bouton bouton--plein"
+          onClick={agir(() => social.accepterDemande(demande.id))}
+        >
+          Accepter sa demande
+        </button>
+      )}
+      {demande?.sens === 'envoyee' && (
+        <button type="button" className="bouton" onClick={agir(() => social.supprimerDemande(demande.id))}>
+          Annuler la demande
+        </button>
+      )}
+      <button
+        type="button"
+        className="bouton-icone bouton-icone--danger"
+        aria-label={`Bloquer ${profil.pseudo}`}
+        title="Bloquer"
+        onClick={() => setConfirmation('bloquer')}
+      >
+        <Ban size={18} />
+      </button>
+      {erreur && <p className="message-erreur">{erreur}</p>}
+
+      {confirmation === 'retirer' && (
+        <ModaleConfirmation
+          titre="Retirer un ami"
+          action="Retirer"
+          onConfirmer={() => social.retirerAmi(profil.id)}
+          onFermer={() => setConfirmation(null)}
+        >
+          {profil.pseudo} ne sera plus dans ta liste. Il faudra une nouvelle demande pour redevenir amis.
+        </ModaleConfirmation>
+      )}
+      {confirmation === 'bloquer' && (
+        <ModaleConfirmation
+          titre="Bloquer un joueur"
+          action="Bloquer"
+          onConfirmer={() => social.bloquerJoueur(profil.id)}
+          onFermer={() => setConfirmation(null)}
+        >
+          {profil.pseudo} ne pourra plus t'écrire ni t'inviter{estAmi ? ', et sera retiré de tes amis' : ''}.
+        </ModaleConfirmation>
+      )}
+    </>
+  );
+}

@@ -1,21 +1,13 @@
-import { Navigate } from 'react-router-dom';
-import { useEffect, useState, type ReactNode } from 'react';
-import { ensureMoi } from '../context/authSession';
+import { Navigate, useLocation } from 'react-router-dom';
+import type { ReactNode } from 'react';
+import { useJoueur } from '../context/JoueurContext';
 
 export default function RequireAuth({ children }: { children: ReactNode }) {
-  const [ok, setOk] = useState<boolean | null>(null);
+  const { joueur, pret } = useJoueur();
+  const { pathname, search } = useLocation();
 
-  useEffect(() => {
-    let cancelled = false;
-    ensureMoi().then((moi) => {
-      if (!cancelled) setOk(!!moi);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  if (ok === null) return null;
-  if (!ok) return <Navigate to="/connexion" replace />;
+  if (!pret) return null;
+  // On retient la page demandée pour y revenir après la connexion
+  if (!joueur) return <Navigate to="/connexion" replace state={{ de: pathname + search }} />;
   return children;
 }

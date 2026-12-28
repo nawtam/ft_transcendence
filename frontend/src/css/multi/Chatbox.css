@@ -19,7 +19,7 @@
 
 .chat-box__message {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 1rem;
   color: var(--texte-clair);
   line-height: 1.4;
 }
@@ -43,7 +43,7 @@
   padding: 8px 10px;
   color: var(--texte-clair);
   font-family: inherit;
-  font-size: 0.8rem;
+  font-size: 1rem;
 }
 .chat-box__saisie input:focus {
   outline: none;
@@ -60,9 +60,7 @@
   border-radius: 6px;
   color: var(--or-clair);
   font-family: inherit;
-  font-size: 0.78rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: 0.95rem;
   cursor: pointer;
   transition: background-color 0.15s ease;
 }

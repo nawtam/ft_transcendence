@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { LobbyMessage } from '../context/multi/lobbyContext';
 import '../css/multi/Chatbox.css';
 
@@ -16,6 +16,12 @@ export default function ChatBox({
   placeholder = 'Écrire un message…',
 }: ChatBoxProps) {
   const [brouillon, setBrouillon] = useState('');
+  const messagesRef = useRef<HTMLDivElement>(null);
+
+  // Garde le dernier message visible
+  useEffect(() => {
+    messagesRef.current?.scrollTo({ top: messagesRef.current.scrollHeight });
+  }, [messages.length]);
 
   const envoyer = () => {
     if (disabled) return;
@@ -27,7 +33,7 @@ export default function ChatBox({
 
   return (
     <div className="chat-box">
-      <div className="chat-box__messages">
+      <div className="chat-box__messages" ref={messagesRef}>
         {messages.map((message) => (
           <p key={message.id} className="chat-box__message">
             <span className="chat-box__auteur">{message.auteur} :</span> {message.texte}
