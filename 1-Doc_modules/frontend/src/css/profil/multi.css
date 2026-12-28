@@ -1,0 +1,161 @@
+.stat-multi {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+/* ===================== Palmarès ===================== */
+.palmares {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem 0;
+  padding: 1.25rem;
+  border: 1px solid var(--gold-15);
+  border-radius: 6px;
+  background: var(--parchment-5);
+}
+
+.palmares > h2 {
+  grid-column: 1 / -1;
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--color-gold-bright);
+}
+
+.palmares__case {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.35rem 0;
+  border-left: 1px solid var(--gold-15);
+}
+
+.palmares > h2 + .palmares__case {
+  border-left: none;
+}
+
+.palmares__case strong {
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.palmares__case span {
+  color: var(--color-text-muted);
+  font-size: 1rem;
+}
+
+.palmares__case--victoires strong {
+  color: var(--color-success);
+}
+
+.palmares__case--defaites strong {
+  color: var(--color-danger);
+}
+
+/* ===================== Historique ===================== */
+.historique {
+  padding: 1.25rem;
+  border: 1px solid var(--gold-15);
+  border-radius: 6px;
+  background: var(--parchment-5);
+}
+
+.multi-historique {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  list-style: none;
+}
+
+.multi-partie {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.7rem 1rem;
+  border-left: 2px solid var(--gold-40);
+  border-radius: 3px;
+  background: var(--gold-10);
+  color: var(--color-text);
+  text-decoration: none;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.multi-partie:hover {
+  border-color: var(--color-gold);
+  background: var(--gold-20);
+}
+
+.multi-partie__corps {
+  flex: 1;
+  min-width: 0;
+}
+
+.multi-partie__titre {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1rem;
+}
+
+.multi-partie__details,
+.multi-partie__date {
+  color: var(--color-text-muted);
+  font-size: 1rem;
+}
+
+.multi-partie__date {
+  flex-shrink: 0;
+}
+
+.multi-resultat {
+  flex-shrink: 0;
+  min-width: 6rem;
+  padding: 0.2rem 0.75rem;
+  border: 1px solid var(--gold-40);
+  border-radius: 999px;
+  color: var(--color-text-muted);
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.multi-resultat--victory {
+  border-color: var(--success-50);
+  background: var(--success-15);
+  color: var(--color-success);
+}
+
+.multi-resultat--defeat {
+  border-color: var(--danger-50);
+  background: var(--danger-15);
+  color: var(--color-danger);
+}
+
+@media (max-width: 620px) {
+  .palmares {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .palmares__case:nth-of-type(odd) {
+    border-left: none;
+  }
+
+  .historique {
+    padding: 1.1rem 0.9rem;
+  }
+
+  .multi-partie {
+    gap: 0.75rem;
+    padding: 0.7rem 0.8rem;
+  }
+
+  .multi-partie__date {
+    display: none;
+  }
+}

@@ -1,23 +1,15 @@
-.cg-page {
-  min-height: 100vh;
-  padding: 2rem 3rem;
-}
-
 .cg-back {
   display: block;
   width: 100%;
-  max-width: 420px;
-  margin: 0;
+  max-width: 680px;
+  margin: 2.5rem auto 0;
+  padding: 0 1rem;
   text-align: left;
   color: #d9d0c3;
   text-decoration: none;
-  font-size: 1.85rem;
+  font-size: 1.1rem;
   letter-spacing: 0.05em;
   transition: color 0.25s ease;
-}
-
-.btn-retour:hover {
-  color: #ffffff;
 }
 
 .cg-back:hover {
@@ -26,7 +18,7 @@
 
 .cg-box {
   max-width: 680px;
-  margin: 2rem auto 4rem;
+  margin: 1rem auto 4rem;
   background-color: var(--color-bg-elevated);
   border: 1px solid var(--color-gold-dark);
   border-radius: 12px;
@@ -43,7 +35,7 @@
 
 .cg-updated {
   color: var(--color-text-muted);
-  font-size: 0.8rem;
+  font-size: 1rem;
   font-style: italic;
   margin-bottom: 2rem;
 }
@@ -61,11 +53,18 @@
 
 .cg-section p {
   color: var(--color-text);
-  font-size: 0.95rem;
-  line-height: 1.7;
+  font-size: 1.1rem;
+  line-height: 1.6;
 }
 
 .cg-link {
   color: var(--color-gold);
   text-decoration: underline;
+}
+
+@media (max-width: 860px) {
+  .cg-box {
+    margin-inline: 1rem;
+    padding: 1.75rem 1.25rem;
+  }
 }

@@ -1,221 +1,137 @@
-.page {
-  min-height: 100vh;
-  padding: 2rem 3rem;
+/* ===================== Accueil du joueur connecté ===================== */
+.accueil {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 3rem;
+  align-items: start;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 2.5rem 3rem 4rem;
 }
 
-.header {
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 12px 24px;
-  border-bottom: 2px solid color-mix(in oklch, var(--color-gold) 20%, transparent);
-  backdrop-filter: blur(12px);
-  background-color: color-mix(in oklch, var(--color-cosmo) 5%, transparent);
+.accueil__titre {
+  font-size: 3.2rem;
 }
 
-.Transcendence {
-  font-family: var(--font-display);
-  color: var(--color-gold);
-  letter-spacing: 0.05em;
-  font-size: 2.2rem;
-  margin-bottom: 10px;
-  margin-top: 20px;
-  text-decoration: none;
+/* ===================== Univers ===================== */
+.univers-ouverts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: 1.5rem;
 }
 
-.btn-connexion {
-  font-family: var(--font-display);
-  background: linear-gradient(180deg, #e8963a, #c9691f);
-  color: #1a1006;
-  border: none;
-  padding: 0.5rem 1.4rem;
-  border-radius: 6px;
-  font-size: 0.5rem;
-  letter-spacing: 1em;
-  cursor: pointer;
-  transition: color 0.25s ease;
+.univers-a-venir__titre {
+  margin: 2.5rem 0 1rem;
+  color: var(--color-text-muted);
 }
 
-.btn-connexion:hover {
-  color: #ffffff;
+.univers-a-venir {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 1rem;
+}
+
+/* ===================== Accueil du visiteur ===================== */
+.accueil-visiteur {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 3.5rem 1.5rem 4rem;
 }
 
 .hero {
-  text-align: center;
-  margin-top: 1rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+  gap: 4rem;
+  align-items: center;
+  margin-bottom: 4rem;
 }
 
-.sidebar-placeholder {
-  width: 300px;
-  flex-shrink: 0;
-}
-
-.eyebrow {
-  color: var(--color-text-muted);
-  letter-spacing: 0.3em;
-  font-size: 1.4;
-  text-transform: uppercase;
-}
-
-.title {
+.hero__titre {
   font-family: var(--font-display);
   font-size: 4rem;
+  font-weight: 600;
+  line-height: 1.1;
   color: var(--color-gold);
-  margin-top: 0.5rem;
 }
 
-.cards {
+.hero__description {
+  max-width: 34rem;
+  margin: 1.5rem 0 2.25rem;
+  color: var(--color-text);
+  font-size: 1.35rem;
+  line-height: 1.55;
+}
+
+.hero__actions {
   display: flex;
-  gap: 5rem;
-  justify-content: center;
-  margin-top: 4rem;
+  flex-wrap: wrap;
+  gap: 0.9rem;
 }
 
-.card {
-  position: relative;
-  width: 520px;
-  height: 520px;
+.hero__actions .bouton {
+  min-height: 48px;
+  padding: 0.6rem 1.5rem;
+  font-size: 1rem;
+}
+
+.hero__image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
   border: 1px solid var(--color-gold-dark);
   border-radius: 8px;
-  overflow: hidden;
-  display: block;
-  text-decoration: none;
-  transition: border-color 0.3s ease, box-shadow 0.3s ease;
 }
 
-.card:hover {
-  border-color: var(--color-gold);
-  box-shadow: 0 0 30px 3px rgba(217, 168, 78, 0.5);
-}
-
-.card-image {
-  position: absolute;
-  inset: 0;
-  background-size: cover;
-  background-position: center;
-  transition: transform 0.4s ease;
-}
-
-.card:hover .card-image {
-  transform: scale(1.05);
-}
-
-.card-overlay {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  padding: 2rem;
-  background: linear-gradient(to top, rgba(10, 6, 3, 0.95) 0%, rgba(10, 6, 3, 0.3) 55%, transparent 100%);
-}
-
-.card-title {
-  font-family: var(--font-display);
-  color: var(--color-gold);
-  font-size: 2.4rem;
-  margin-bottom: 0.75rem;
-}
-
-.card-description {
-  color: var(--color-text-muted);
-  font-size: 1.5rem;
-  line-height: 1.5;
-  margin-bottom: 1.5rem;
-}
-
-.card-link {
-  display: inline-block;
-  color: var(--color-gold);
-  text-decoration: none;
-  font-family: var(--font-display);
-  font-size: 1.3rem;
-  letter-spacing: 0.05em;
-  transition: transform 0.25s ease, text-shadow 0.25s ease, color 0.25s ease;
-}
-
-.card:hover .card-link {
-  transform: scale(1.1);
-  text-shadow: 0 0 10px rgba(217, 168, 78, 0.9);
-  color: rgba(226, 205, 166, 0.9);
-}
-
-.page-body {
-  display: flex;
-  gap: 100px;
-  align-items: stretch;
-}
-
-/* --- Petits écrans : les deux aventures d'abord, les amis ensuite --- */
 @media (max-width: 1100px) {
-  .page {
-    padding: 1.2rem 1rem 5rem;
+  .accueil {
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: 2rem;
+    padding: 2rem 1.5rem 3rem;
   }
-  .page-body {
-    flex-direction: column-reverse;
-    gap: 28px;
+}
+
+@media (max-width: 860px) {
+  .accueil {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1.75rem 1rem 3rem;
   }
-  .page-body .companions-sidebar {
-    width: 100%;
-    max-height: none;
-  }
-  .sidebar-placeholder {
+
+  /* Sur mobile, la liste d'amis a sa page dans la barre du bas. */
+  .accueil .companions-sidebar {
     display: none;
   }
-  .title {
-    font-size: clamp(2rem, 9vw, 4rem);
+
+  .accueil__titre {
+    font-size: 2.2rem;
   }
-  .cards {
-    flex-wrap: wrap;
-    gap: 1.2rem;
-    margin-top: 1.5rem;
+
+  .accueil-visiteur {
+    padding: 2rem 1rem 3rem;
   }
-  .card {
-    width: min(520px, 100%);
-    height: clamp(240px, 60vw, 420px);
+
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+    margin-bottom: 3rem;
+  }
+
+  .hero__titre {
+    font-size: 2.6rem;
+  }
+
+  .hero__description {
+    margin: 1rem 0 1.5rem;
+    font-size: 1.15rem;
+  }
+
+  .hero__image {
+    aspect-ratio: 4 / 3;
   }
 }
 
-/* La colonne des amis garde sa largeur : ce sont les cartes qui s'adaptent. */
-.page-body > aside {
-  flex-shrink: 0;
-}
-.hero {
-  flex: 1;
-  min-width: 0;
-}
-.card {
-  flex: 0 1 520px;
-}
-@media (max-width: 1100px) {
-  .card {
-    flex-basis: auto;
-  }
-}
-@media (min-width: 1101px) and (max-width: 1700px) {
-  .page-body,
-  .cards {
-    gap: 2.5rem;
-  }
-}
-@media (max-width: 600px) {
-  .page-body .card {
-    height: 280px;
-  }
-  .card-overlay {
-    padding: 1rem;
-  }
-  .card-title {
-    margin-bottom: 0.3rem;
-    font-size: 1.7rem;
-  }
-  .card-description {
-    margin-bottom: 0.6rem;
-    font-size: 1.15rem;
-    line-height: 1.35;
+@media (max-width: 520px) {
+  .univers-a-venir {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

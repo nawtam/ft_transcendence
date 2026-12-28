@@ -1,0 +1,97 @@
+.page-notifications {
+  max-width: 760px;
+}
+
+.page-notifications__groupe + .page-notifications__groupe {
+  margin-top: 2rem;
+}
+
+.page-notifications__liste {
+  margin-top: 0.75rem;
+  overflow: hidden;
+  list-style: none;
+}
+
+.notification {
+  display: flex;
+  gap: 0.9rem;
+  padding: 0.95rem 1.1rem;
+}
+
+.notification + .notification {
+  border-top: 1px solid var(--gold-10);
+}
+
+.notification--non-lue {
+  background-color: var(--gold-10);
+}
+
+.notification__icone {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--gold-30);
+  border-radius: 50%;
+  color: var(--color-gold);
+}
+
+.notification__icone--invitation {
+  border-color: var(--arcane-60);
+  color: var(--color-cosmo);
+}
+
+.notification__corps {
+  flex: 1;
+  min-width: 0;
+}
+
+.notification__texte {
+  font-size: 1.05rem;
+  line-height: 1.4;
+}
+
+.notification__texte a {
+  color: var(--color-gold-bright);
+  text-decoration: none;
+}
+
+.notification__texte a:hover {
+  text-decoration: underline;
+}
+
+.notification__texte strong {
+  color: var(--color-gold-bright);
+  font-weight: 600;
+}
+
+.notification__date {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+}
+
+.notification__point {
+  color: var(--color-gold);
+}
+
+.notification__point::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+  background: var(--color-gold);
+  vertical-align: middle;
+}
+
+.notification__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+}

@@ -1,0 +1,24 @@
+.ajouter-ami {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  width: min(100%, 380px);
+}
+
+.ajouter-ami__ligne {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.amis__sous-titre {
+  padding: 1.1rem 1.25rem 0.25rem;
+  color: var(--color-text-muted);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+@media (max-width: 860px) {
+  .ajouter-ami {
+    width: 100%;
+  }
+}

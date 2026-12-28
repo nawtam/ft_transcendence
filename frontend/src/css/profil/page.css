@@ -1,156 +1,36 @@
-
-.p-page {
-  max-width: 64rem;
-  margin: 0 auto;
-  padding: 1.5rem 1rem 3rem;
-}
-
-
-/* ===================== Retour ===================== */
-.btn-retour {
-  display: inline-block;
-  font-size: 0.85rem;
-  color: var(--color-gold);
-  text-decoration: none;
-  margin-bottom: 1rem;
-  transition: color 0.2s ease;
-}
-
-.btn-retour:hover {
-  color: var(--color-gold-bright);
-}
-
 /* ===================== Carte principale ("le tome") ===================== */
 .box-main {
   position: relative;
   overflow: hidden;
-  border-radius: 0.3rem;
+  border-radius: 10px;
   border: 1px solid var(--gold-30);
   background: var(--bg-82);
 }
 
 .box-main::before {
-  content: "";
+  content: '';
   position: absolute;
   inset: 0;
-  z-index: 0;
   pointer-events: none;
   background: radial-gradient(circle at 50% 0%, var(--arcane-25), transparent 70%);
 }
 
-/* ===================== Onglets ===================== */
-.barre-onglets {
+.box-main > * {
   position: relative;
-  z-index: 1;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
+}
+
+.box-main > .onglets {
   border-top: 1px solid var(--gold-25);
-  border-bottom: 1px solid var(--gold-25);
   background: var(--bg-60);
 }
 
-.section-perso,
-.section-multi,
-.section-succes,
-.section-quetes {
-  padding: 0.75rem 0;
-  text-align: center;
-  cursor: pointer;
-  font-family: var(--font-display);
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.2em;
-  color: var(--color-parchment);
-  opacity: 0.45;
-  transition: opacity 0.2s ease, background 0.2s ease, color 0.2s ease;
-}
-
-.section-perso:hover,
-.section-multi:hover,
-.section-succes:hover,
-.section-quetes:hover {
-  opacity: 0.8;
-}
-
-.section-perso.onglet-actif,
-.section-multi.onglet-actif,
-.section-succes.onglet-actif,
-.section-quetes.onglet-actif {
-  opacity: 1;
-  color: var(--color-gold-bright);
-  background: var(--gold-10);
-}
-/* ===================== Conteneur de contenu (commun à tous les onglets) ===================== */
+/* ===================== Contenu commun à tous les onglets ===================== */
 .zone-contenu {
-  position: relative;
-  z-index: 1;
   padding: 1.5rem;
 }
 
-/* --- Onglets en vrais boutons, textes lisibles --- */
-.barre-onglets button {
-  border: 0;
-  background: transparent;
-  font-size: 0.85rem;
-}
-.barre-onglets button:focus-visible,
-.p-avatar--bouton:focus-visible,
-.choix-embleme button:focus-visible {
-  outline: 2px solid var(--color-gold);
-  outline-offset: -2px;
-}
-.p-avatar--bouton {
-  padding: 0;
-  cursor: pointer;
-}
-.p-avatar--bouton:hover {
-  border-color: var(--color-gold-bright);
-}
-.profil-vide {
-  color: var(--color-text-muted);
-  font-style: italic;
-}
-.profil-sauvegardes {
-  margin-top: 1.5rem;
-}
-.palmares strong {
-  display: block;
-  font-family: var(--font-display);
-  font-size: 1.5rem;
-  font-weight: 600;
-}
-.box-main :is(.p-perso, .p-mode, .succes-desc, .quete-desc, .succes-compteur, .quetes-reset) {
-  font-size: 0.92rem;
-}
-.multi-partie {
-  flex-wrap: wrap;
-}
-.choix-embleme {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
-  gap: 10px;
-}
-.choix-embleme button {
-  display: grid;
-  place-items: center;
-  padding: 8px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: none;
-  cursor: pointer;
-}
-.choix-embleme button:hover {
-  background-color: var(--gold-15);
-}
-.choix-embleme button[aria-pressed='true'] {
-  border-color: var(--color-gold);
-}
-
-@media (max-width: 600px) {
-  .barre-onglets button {
-    min-width: 0;
-    padding-inline: 2px;
-    font-size: 0.68rem;
-    letter-spacing: 0.04em;
+@media (max-width: 520px) {
+  .zone-contenu {
+    padding: 1rem;
   }
 }

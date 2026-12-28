@@ -1,22 +1,3 @@
-/*
-  multi.css
-  ---------
-  Écrit pour coller à ton TSX EXACT (aucune modification de JSX) :
-  - .palmares contient un <h2> sans classe (ciblé via ".palmares > h2")
-    puis 3 divs .victoires / .Defaites / .heures-de-jeu, chacune avec
-    juste un <span> de label (pas de valeur chiffrée pour l'instant —
-    voir note en bas de fichier).
-  - .Historique > .multi-historique > .multi-partie contient 4 spans à
-    plat (multi-univers, p-perso, multi-resultat, p-mode) : je les mets
-    en flex avec gap pour qu'ils ne soient plus collés les uns aux
-    autres comme sur ta capture.
-  - Le ternaire {partie.resultat === "Victoire" ? "Victoire" : "Défaite"}
-    ajoute une classe "Victoire" ou "Défaite" (majuscule + accent) sur
-    .multi-resultat : ciblé ici via ".multi-resultat.Victoire" et
-    ".multi-resultat.Défaite" pour matcher exactement.
-  Dépend de refs.css (utilise --success-* et --danger-*).
-*/
-
 .stat-multi {
   display: flex;
   flex-direction: column;
@@ -25,134 +6,156 @@
 
 /* ===================== Palmarès ===================== */
 .palmares {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem 0;
+  padding: 1.25rem;
   border: 1px solid var(--gold-15);
+  border-radius: 6px;
   background: var(--parchment-5);
-  border-radius: 0.2rem;
-  padding: 1.1rem;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
 }
 
 .palmares > h2 {
-  flex: 1 0 100%;
+  grid-column: 1 / -1;
   font-family: var(--font-display);
-  font-size: 0.7rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  letter-spacing: 0.2em;
   color: var(--color-gold-bright);
-  margin: 0 0 0.25rem;
 }
 
-.victoires,
-.Defaites,
-.heures-de-jeu {
-  flex: 1 1 0;
-  text-align: center;
-  padding: 0.5rem 0;
-  border-left: 1px solid var(--gold-10);
+.palmares__case {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.35rem 0;
+  border-left: 1px solid var(--gold-15);
 }
 
-.victoires {
+.palmares > h2 + .palmares__case {
   border-left: none;
 }
 
-.victoires span,
-.Defaites span,
-.heures-de-jeu span {
+.palmares__case strong {
   font-family: var(--font-display);
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.15em;
+  font-size: 1.7rem;
+  font-weight: 400;
+  line-height: 1.2;
 }
 
-.victoires span {
+.palmares__case span {
+  color: var(--color-text-muted);
+  font-size: 1rem;
+}
+
+.palmares__case--victoires strong {
   color: var(--color-success);
 }
 
-.Defaites span {
+.palmares__case--defaites strong {
   color: var(--color-danger);
 }
 
-.heures-de-jeu span {
-  color: var(--color-text-muted);
-}
-
 /* ===================== Historique ===================== */
-.Historique {
+.historique {
+  padding: 1.25rem;
   border: 1px solid var(--gold-15);
+  border-radius: 6px;
   background: var(--parchment-5);
-  border-radius: 0.2rem;
-  padding: 1.1rem;
-}
-
-.title-historique {
-  font-family: var(--font-display);
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.2em;
-  color: var(--color-gold-bright);
-  margin: 0 0 0.75rem;
 }
 
 .multi-historique {
-  list-style: none;
-  margin: 0;
-  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+  margin-top: 1rem;
+  list-style: none;
 }
 
 .multi-partie {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.6rem 0.85rem;
+  gap: 1rem;
+  padding: 0.7rem 1rem;
   border-left: 2px solid var(--gold-40);
+  border-radius: 3px;
   background: var(--gold-10);
-  border-radius: 0.15rem;
-}
-
-.multi-univers {
-  font-family: var(--font-display);
-  font-size: 0.9rem;
-  text-transform: capitalize;
   color: var(--color-text);
+  text-decoration: none;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
-.p-perso {
-  font-size: 0.75rem;
-  font-style: italic;
+.multi-partie:hover {
+  border-color: var(--color-gold);
+  background: var(--gold-20);
+}
+
+.multi-partie__corps {
+  flex: 1;
+  min-width: 0;
+}
+
+.multi-partie__titre {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1rem;
+}
+
+.multi-partie__details,
+.multi-partie__date {
   color: var(--color-text-muted);
+  font-size: 1rem;
+}
+
+.multi-partie__date {
+  flex-shrink: 0;
 }
 
 .multi-resultat {
-  margin-left: auto;
-  font-family: var(--font-display);
-  font-size: 0.6rem;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  padding: 0.2rem 0.6rem;
+  flex-shrink: 0;
+  min-width: 6rem;
+  padding: 0.2rem 0.75rem;
+  border: 1px solid var(--gold-40);
   border-radius: 999px;
-  border: 1px solid;
+  color: var(--color-text-muted);
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  text-align: center;
   white-space: nowrap;
 }
 
-.multi-resultat.Victoire {
-  color: var(--color-success);
+.multi-resultat--victory {
   border-color: var(--success-50);
   background: var(--success-15);
+  color: var(--color-success);
 }
 
-.multi-resultat.Défaite {
-  color: var(--color-danger);
+.multi-resultat--defeat {
   border-color: var(--danger-50);
   background: var(--danger-15);
+  color: var(--color-danger);
 }
 
-.p-mode {
-  font-size: 0.7rem;
-  color: var(--color-text-muted);
-  white-space: nowrap;
+@media (max-width: 620px) {
+  .palmares {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .palmares__case:nth-of-type(odd) {
+    border-left: none;
+  }
+
+  .historique {
+    padding: 1.1rem 0.9rem;
+  }
+
+  .multi-partie {
+    gap: 0.75rem;
+    padding: 0.7rem 0.8rem;
+  }
+
+  .multi-partie__date {
+    display: none;
+  }
 }

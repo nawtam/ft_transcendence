@@ -1,0 +1,326 @@
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  height: var(--hauteur-header);
+  flex-shrink: 0;
+  padding: 0 24px;
+  border-bottom: 2px solid color-mix(in oklch, var(--color-gold) 20%, transparent);
+}
+
+/* Le flou est sur un calque à part : posé sur .header, il deviendrait le repère
+   de la barre mobile en position fixed. */
+.header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  backdrop-filter: blur(12px);
+  background-color: color-mix(in oklch, var(--color-bg) 82%, transparent);
+}
+
+.site-name {
+  font-family: var(--font-display);
+  color: var(--color-gold);
+  font-size: 1.9rem;
+  letter-spacing: 0.05em;
+  text-decoration: none;
+}
+
+.header-right,
+.header__visiteur {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+/* ===================== Navigation ===================== */
+.navigation {
+  display: flex;
+  align-self: stretch;
+  gap: 4px;
+  margin: 0 auto;
+}
+
+.navigation__lien {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 16px;
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.navigation__lien:hover {
+  color: var(--color-text);
+}
+
+.navigation__lien:focus-visible {
+  outline-offset: -4px;
+}
+
+.navigation__lien--actif {
+  color: var(--color-gold-bright);
+}
+
+.navigation__lien--actif::after {
+  content: '';
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: -2px;
+  height: 2px;
+  background: var(--color-gold);
+}
+
+.navigation__icone {
+  position: relative;
+  display: inline-flex;
+}
+
+.navigation__icone svg {
+  width: 18px;
+  height: 18px;
+}
+
+.navigation__icone .compteur {
+  position: absolute;
+  top: -9px;
+  left: 9px;
+}
+
+/* Le compteur dépasse de l'icône : on décale le texte pour qu'il ne le touche pas. */
+.navigation__icone:has(.compteur) {
+  margin-right: 8px;
+}
+
+/* ===================== Menus (cloche et joueur) ===================== */
+.menu {
+  position: relative;
+}
+
+.menu__cloche {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 2px solid color-mix(in oklch, var(--color-gold) 25%, transparent);
+  border-radius: 50%;
+  background: var(--color-bg);
+  color: var(--color-gold);
+  cursor: pointer;
+  transition: border-color 0.3s ease;
+}
+
+.menu__cloche:hover {
+  border-color: color-mix(in oklch, var(--color-gold) 60%, transparent);
+}
+
+.menu__cloche .compteur {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+}
+
+.header-player {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 14px 4px 5px;
+  border-radius: 999px;
+  border: 2px solid color-mix(in oklch, var(--color-gold) 25%, transparent);
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklch, var(--color-bg-elevated) 95%, transparent),
+    color-mix(in oklch, var(--color-bg) 95%, transparent)
+  );
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.header-player:hover {
+  border-color: color-mix(in oklch, var(--color-gold) 60%, transparent);
+  box-shadow: 0 0 25px color-mix(in oklch, var(--color-gold) 25%, transparent);
+}
+
+.header-player__chevron {
+  color: var(--color-gold);
+}
+
+.player-info {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.player-pseudo {
+  font-family: var(--font-display);
+  color: var(--color-parchment);
+  font-size: 0.92rem;
+}
+
+.player-titre {
+  color: color-mix(in oklch, var(--color-gold) 80%, transparent);
+  font-size: 0.82rem;
+  font-style: italic;
+}
+
+.dropdown-menu {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  z-index: 50;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, var(--color-bg-elevated), var(--color-bg));
+  border: 1.5px solid color-mix(in oklch, var(--color-gold) 30%, transparent);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.dropdown-menu--notifications {
+  width: 380px;
+  max-height: min(560px, calc(100vh - var(--hauteur-header) - var(--hauteur-barre-mobile) - 32px));
+  padding: 0;
+  overflow-y: auto;
+}
+
+.notifications-apercu {
+  list-style: none;
+}
+
+.dropdown-menu__pied {
+  position: sticky;
+  bottom: 0;
+  padding: 12px;
+  border-top: 1px solid var(--gold-20);
+  background: var(--color-bg);
+  color: var(--color-gold);
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  text-align: center;
+  text-decoration: none;
+}
+
+.dropdown-menu__pied:hover {
+  color: var(--color-gold-bright);
+}
+
+.dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 1rem;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.dropdown-item:hover {
+  background-color: color-mix(in oklch, var(--color-gold) 12%, transparent);
+  color: var(--color-gold-bright);
+}
+
+.dropdown-divider {
+  height: 1px;
+  margin: 6px 8px;
+  background-color: color-mix(in oklch, var(--color-gold) 20%, transparent);
+}
+
+.dropdown-item-danger:hover {
+  background-color: var(--danger-15);
+  color: var(--color-danger);
+}
+
+/* ===================== Écrans étroits ===================== */
+@media (max-width: 1100px) {
+  .navigation__lien {
+    padding: 0 11px;
+  }
+
+  .player-info,
+  .header-player__chevron {
+    display: none;
+  }
+
+  .header-player {
+    padding: 2px;
+  }
+}
+
+/* La navigation passe en barre fixe en bas de l'écran. */
+@media (max-width: 860px) {
+  .header {
+    padding: 0 14px;
+  }
+
+  .site-name {
+    font-size: 1.4rem;
+  }
+
+  .navigation {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    height: var(--hauteur-barre-mobile);
+    margin: 0;
+    gap: 0;
+    border-top: 1px solid var(--gold-30);
+    background: var(--color-bg);
+  }
+
+  .navigation__lien {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: 0;
+    font-size: 0.75rem;
+    letter-spacing: 0;
+  }
+
+  .navigation__lien--actif::after {
+    top: -1px;
+    bottom: auto;
+  }
+
+  .navigation__icone svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .navigation__icone:has(.compteur) {
+    margin-right: 0;
+  }
+
+  .dropdown-menu--notifications {
+    position: fixed;
+    top: calc(var(--hauteur-header) + 8px);
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+}

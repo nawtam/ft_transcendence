@@ -1,0 +1,62 @@
+.banniere {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1.25rem 1.5rem;
+  padding: 2rem 1.5rem;
+}
+
+.banniere .avatar-joueur {
+  border: 2px solid var(--color-gold);
+  background: radial-gradient(circle at 30% 20%, var(--arcane-40), var(--color-bg) 75%);
+  box-shadow: 0 0 20px var(--gold-30), 0 0 40px var(--arcane-25);
+  color: var(--color-gold-bright);
+}
+
+.banniere .avatar-joueur__presence {
+  right: 4px;
+  bottom: 4px;
+  width: 18px;
+  height: 18px;
+  border-width: 3px;
+}
+
+.banniere__infos {
+  flex: 1;
+  min-width: min(100%, 240px);
+}
+
+.banniere__pseudo {
+  font-family: var(--font-display);
+  font-size: 2.1rem;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--color-gold-bright);
+  text-shadow: 0 0 20px var(--gold-25);
+  overflow-wrap: anywhere;
+}
+
+.banniere__titre {
+  display: inline-block;
+  margin-top: 0.45rem;
+  padding: 0.1rem 0.75rem;
+  border: 1px solid var(--gold-40);
+  border-radius: 4px;
+  background: var(--gold-10);
+  color: var(--color-cosmo);
+  font-size: 1.05rem;
+  font-style: italic;
+}
+
+.banniere__details {
+  margin-top: 0.55rem;
+  color: var(--color-text-muted);
+  font-size: 1rem;
+}
+
+.banniere__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

@@ -1,0 +1,137 @@
+/* ===================== Accueil du joueur connecté ===================== */
+.accueil {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 3rem;
+  align-items: start;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 2.5rem 3rem 4rem;
+}
+
+.accueil__titre {
+  font-size: 3.2rem;
+}
+
+/* ===================== Univers ===================== */
+.univers-ouverts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: 1.5rem;
+}
+
+.univers-a-venir__titre {
+  margin: 2.5rem 0 1rem;
+  color: var(--color-text-muted);
+}
+
+.univers-a-venir {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 1rem;
+}
+
+/* ===================== Accueil du visiteur ===================== */
+.accueil-visiteur {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 3.5rem 1.5rem 4rem;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+  gap: 4rem;
+  align-items: center;
+  margin-bottom: 4rem;
+}
+
+.hero__titre {
+  font-family: var(--font-display);
+  font-size: 4rem;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--color-gold);
+}
+
+.hero__description {
+  max-width: 34rem;
+  margin: 1.5rem 0 2.25rem;
+  color: var(--color-text);
+  font-size: 1.35rem;
+  line-height: 1.55;
+}
+
+.hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+}
+
+.hero__actions .bouton {
+  min-height: 48px;
+  padding: 0.6rem 1.5rem;
+  font-size: 1rem;
+}
+
+.hero__image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border: 1px solid var(--color-gold-dark);
+  border-radius: 8px;
+}
+
+@media (max-width: 1100px) {
+  .accueil {
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: 2rem;
+    padding: 2rem 1.5rem 3rem;
+  }
+}
+
+@media (max-width: 860px) {
+  .accueil {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1.75rem 1rem 3rem;
+  }
+
+  /* Sur mobile, la liste d'amis a sa page dans la barre du bas. */
+  .accueil .companions-sidebar {
+    display: none;
+  }
+
+  .accueil__titre {
+    font-size: 2.2rem;
+  }
+
+  .accueil-visiteur {
+    padding: 2rem 1rem 3rem;
+  }
+
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+    margin-bottom: 3rem;
+  }
+
+  .hero__titre {
+    font-size: 2.6rem;
+  }
+
+  .hero__description {
+    margin: 1rem 0 1.5rem;
+    font-size: 1.15rem;
+  }
+
+  .hero__image {
+    aspect-ratio: 4 / 3;
+  }
+}
+
+@media (max-width: 520px) {
+  .univers-a-venir {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

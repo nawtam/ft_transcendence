@@ -1,0 +1,36 @@
+/* ===================== Carte principale ("le tome") ===================== */
+.box-main {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid var(--gold-30);
+  background: var(--bg-82);
+}
+
+.box-main::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 0%, var(--arcane-25), transparent 70%);
+}
+
+.box-main > * {
+  position: relative;
+}
+
+.box-main > .onglets {
+  border-top: 1px solid var(--gold-25);
+  background: var(--bg-60);
+}
+
+/* ===================== Contenu commun à tous les onglets ===================== */
+.zone-contenu {
+  padding: 1.5rem;
+}
+
+@media (max-width: 520px) {
+  .zone-contenu {
+    padding: 1rem;
+  }
+}
