@@ -1,4 +1,15 @@
 .env
 /gateway/certs/
 node_modules/
-services/game/secrets/
+
+# Secrets montés dans les conteneurs (secret_id Vault, clés) : jamais dans git.
+services/*/secrets/
+*.pem
+
+# Fichiers générés
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/

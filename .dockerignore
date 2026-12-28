@@ -9,6 +9,10 @@
 .env.*
 !.env.example
 
+# On bloque les secrets et les certificats : ils sont montés au lancement, jamais copiés
+**/secrets/
+gateway/certs/
+
 # On bloque les dossiers Git et Docker
 .git/
 .dockerignore
