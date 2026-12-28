@@ -1,0 +1,25 @@
+.avatar-joueur {
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(to bottom right, var(--color-gold), var(--color-ember));
+  color: var(--color-bg);
+  font-family: var(--font-display);
+  font-weight: 600;
+  line-height: 1;
+}
+.avatar-joueur--embleme {
+  border: 1px solid var(--gold-60);
+  background: radial-gradient(circle at 35% 25%, #4a2a1c, #1d120b 75%);
+  color: var(--color-gold);
+}
+.avatar-joueur svg {
+  width: 66%;
+  height: 66%;
+  fill: currentColor;
+}
+.avatar-joueur--eteint {
+  filter: grayscale(0.8);
+  opacity: 0.6;
+}

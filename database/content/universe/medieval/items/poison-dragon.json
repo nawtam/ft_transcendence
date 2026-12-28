@@ -1,0 +1,14 @@
+{
+  "name": "Venin d'Ombre",
+  "description": "Un poison corrosif distillé par Malakor le Vran à partir d'une Fleur de Lune Sombre. Versé sur une lame, il ronge le sang du dragon et affaiblit ses écailles.",
+  "type": "consommable",
+  "rarity": "epique",
+  "effects": { "poison": 8 },
+  "usable": true,
+  "stackable": true,
+  "quest": "vran-quest",
+  "npc": "sorcier",
+  "monster": "",
+  "place": { "place": "pont-pierre", "sous_zone": "L'Arche du Sorcier" },
+  "asset": ""
+}

@@ -15,7 +15,7 @@ function PolitiqueConfidentialite() {
 
       <main className="cg-box">
         <h1 className="cg-title">Politique de confidentialité</h1>
-        <p className="cg-updated">Dernière mise à jour : 15 décembre 2026</p>
+        <p className="cg-updated">Dernière mise à jour : 21 décembre 2026</p>
 
         <section className="cg-section">
           <h2>1. Qui est responsable de tes données ?</h2>
@@ -33,8 +33,9 @@ function PolitiqueConfidentialite() {
             n'est jamais stocké en clair, seule son empreinte (hachage argon2, avec sel) est
             conservée. Pendant l'utilisation : la date de création du compte, un jeton de session
             (stocké sous forme d'empreinte), l'état de tes parties (personnage, position,
-            inventaire, santé), les actions que tu saisis dans le jeu et les messages envoyés dans
-            les lobbies.
+            inventaire, santé), tes sauvegardes, tes résultats, les actions que tu saisis dans le
+            jeu, ta liste d'amis et de joueurs bloqués, les messages privés et de groupe, et la
+            date de ta dernière visite, que voient tes amis.
           </p>
         </section>
 
@@ -54,17 +55,18 @@ function PolitiqueConfidentialite() {
             Le maître du jeu est un modèle d'intelligence artificielle fourni par la société
             Groq. Pour produire la suite de l'histoire, le texte de tes actions et le contexte de
             la partie lui sont transmis. Ton email et ton mot de passe ne lui sont jamais
-            transmis. Évite d'écrire des informations personnelles dans le jeu.
+            transmis, ni tes messages à d'autres joueurs. Évite d'écrire des informations
+            personnelles dans le jeu.
           </p>
         </section>
 
         <section className="cg-section">
           <h2>5. Cookies et stockage local</h2>
           <p>
-            Le site utilise un seul cookie, strictement nécessaire : il maintient ta session
-            ouverte et n'est envoyé qu'aux routes d'authentification. Nous n'utilisons aucun
-            cookie publicitaire ni outil de mesure d'audience, et ce cookie ne demande donc pas
-            de consentement préalable.
+            Le site utilise deux cookies, strictement nécessaires : l'un prouve que tu es
+            connecté et dure 15 minutes, l'autre le renouvelle et dure 7 jours. Nous n'utilisons
+            aucun cookie publicitaire ni outil de mesure d'audience, et ces cookies ne demandent
+            donc pas de consentement préalable.
           </p>
         </section>
 
@@ -101,7 +103,9 @@ function PolitiqueConfidentialite() {
           <h2>9. Partage avec d'autres joueurs</h2>
           <p>
             Ton pseudo et tes messages sont visibles des autres joueurs de la partie ou du lobby
-            que tu rejoins. Ton adresse email n'est jamais affichée aux autres joueurs.
+            que tu rejoins. Tes amis voient en plus ton niveau, tes résultats, tes dernières
+            parties et si tu es en ligne. Ton adresse email n'est jamais affichée aux autres
+            joueurs.
           </p>
         </section>
 

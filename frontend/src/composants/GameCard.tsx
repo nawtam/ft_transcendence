@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { rejoindrePartie, modeLabels } from '../context/multi/games';
 import type { Game, GameMode } from '../context/multi/games';
-import { getMoi } from '../context/authSession';
+import { useJoueur } from '../context/JoueurContext';
 import { Globe, Key, UserRound } from 'lucide-react';
 import '../css/multi/GameCard.css';
 
@@ -11,6 +11,7 @@ interface PartieCardProps {
 }
 
 const ClasseParMode: Record<GameMode, string> = {
+  solo: 'cooperatif',
   cooperatif: 'cooperatif',
   chacunPourSoi: 'chacun-pour-soi',
   equipeVsEquipe: 'equipe-vs-equipe',
@@ -18,7 +19,9 @@ const ClasseParMode: Record<GameMode, string> = {
 
 export default function GameCard({ partie }: PartieCardProps) {
   const navigate = useNavigate();
-  const complet = partie.joueursActuels >= partie.joueursMax;
+  const { moi } = useJoueur();
+  const dedans = Boolean(moi && partie.playerIds.map(String).includes(moi.id));
+  const complet = !dedans && partie.joueursActuels >= partie.joueursMax;
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState('');
 
@@ -29,11 +32,7 @@ export default function GameCard({ partie }: PartieCardProps) {
     setEnCours(true);
 
     try {
-      const moi = await getMoi();
-      await rejoindrePartie(partie.gameId, {
-        universeId: partie.universeId,
-        userId: moi.id,
-      });
+      await rejoindrePartie(partie.gameId, { universeId: partie.universeId });
       navigate(`/univers/${partie.universeId}/partie/${partie.gameId}`);
     } catch (err) {
       setErreur(err instanceof Error ? err.message : 'Impossible de rejoindre.');
@@ -52,7 +51,7 @@ export default function GameCard({ partie }: PartieCardProps) {
         </span>
       </header>
 
-      <p className="carte-partie__hote">Hôte : {partie.hote}</p>
+      <p className="carte-partie__hote">Hôte : {partie.hoteNom}{partie.enCours && ' · en cours'}</p>
       {erreur && <p className="carte-partie__erreur">{erreur}</p>}
 
       <footer className="carte-partie__pied">
@@ -72,7 +71,7 @@ export default function GameCard({ partie }: PartieCardProps) {
           onClick={rejoindre}
           disabled={complet || enCours}
         >
-          {complet ? 'Complet' : enCours ? '…' : 'Rejoindre'}
+          {complet ? 'Complet' : enCours ? '…' : dedans ? 'Revenir' : 'Rejoindre'}
         </button>
       </footer>
     </article>

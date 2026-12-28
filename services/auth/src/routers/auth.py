@@ -1,22 +1,32 @@
-"""Endpoints /auth/* : register, login, refresh, logout, me."""
+"""Endpoints /auth/* : register, login, session, refresh, logout, me."""
 
-from datetime import timedelta
+import logging
+from datetime import UTC, timedelta
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from src.config import Settings
 from src.db.models import RefreshToken, User
-from src.dependencies import CurrentUser, DbSession, SettingsDep
-from src.schemas.auth import LoginRequest, RegisterRequest, UserOut
+from src.dependencies import (
+    ClientAddress,
+    CurrentUser,
+    DbSession,
+    Limits,
+    SettingsDep,
+    get_current_user,
+)
+from src.schemas.auth import LoginRequest, RegisterRequest, SessionOut, UserOut
 from src.security import (
+    ACCESS_COOKIE_NAME,
     REFRESH_COOKIE_NAME,
     burn_password_check,
     clear_auth_cookies,
     create_access_token,
+    decode_access_token,
     generate_refresh_token,
     hash_password,
     hash_refresh_token,
@@ -29,6 +39,19 @@ from src.security import (
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 INVALID_CREDENTIALS = "Pseudo ou mot de passe incorrect"
+# /session renouvelle un jeton d'accès qui expire dans moins de deux minutes.
+RENEW_BEFORE_SECONDS = 120
+
+logger = logging.getLogger(__name__)
+
+
+def _too_many(retry_after: int) -> HTTPException:
+    minutes = max(1, round(retry_after / 60))
+    return HTTPException(
+        status.HTTP_429_TOO_MANY_REQUESTS,
+        detail=f"Trop de tentatives. Réessaie dans {minutes} min.",
+        headers={"Retry-After": str(retry_after)},
+    )
 
 
 def _open_session(db: Session, user: User, response: Response, settings: Settings) -> None:
@@ -56,9 +79,20 @@ def _unauthorized_and_clear(settings: Settings, detail: str) -> Response:
 
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 def register(
-    payload: RegisterRequest, response: Response, db: DbSession, settings: SettingsDep
+    payload: RegisterRequest,
+    response: Response,
+    db: DbSession,
+    settings: SettingsDep,
+    limits: Limits,
+    address: ClientAddress,
 ) -> UserOut:
     email = payload.email.lower()
+
+    # Compte aussi les échecs : ils permettraient de tester quels pseudos existent.
+    if wait := limits.register_address.retry_after(address):
+        logger.warning("Inscriptions freinées pour %s", address)
+        raise _too_many(wait)
+    limits.register_address.hit(address)
 
     # Unicité du pseudo insensible à la casse ("Nawel" bloque "nawel").
     if db.scalar(select(User.id).where(func.lower(User.username) == payload.username.lower())):
@@ -85,23 +119,43 @@ def register(
 
 @router.post("/login", response_model=UserOut)
 def login(
-    payload: LoginRequest, response: Response, db: DbSession, settings: SettingsDep
+    payload: LoginRequest,
+    response: Response,
+    db: DbSession,
+    settings: SettingsDep,
+    limits: Limits,
+    address: ClientAddress,
 ) -> UserOut:
+    account = f"{address}|{payload.username.lower()}"
+    # Vérifié avant Argon2 : un essai refusé ne doit rien coûter au serveur.
+    wait = max(limits.login_account.retry_after(account), limits.login_address.retry_after(address))
+    if wait:
+        logger.warning("Connexions freinées : compte %r depuis %s", payload.username, address)
+        raise _too_many(wait)
+
+    def refuse() -> HTTPException:
+        limits.login_account.hit(account)
+        limits.login_address.hit(address)
+        logger.info("Connexion refusée : compte %r depuis %s", payload.username, address)
+        return HTTPException(status.HTTP_401_UNAUTHORIZED, detail=INVALID_CREDENTIALS)
+
     user = db.scalar(select(User).where(User.username == payload.username))
     if user is None:
         burn_password_check(payload.password)
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail=INVALID_CREDENTIALS)
+        raise refuse()
     if not verify_password(payload.password, user.password_hash):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail=INVALID_CREDENTIALS)
+        raise refuse()
+    limits.login_account.reset(account)
 
     if password_needs_rehash(user.password_hash):
         user.password_hash = hash_password(payload.password)
 
-    # Ménage : refresh tokens expirés ou révoqués de cet utilisateur.
+    # Ménage : refresh tokens expirés. Les révoqués sont gardés jusqu'à leur
+    # expiration, car les revoir arriver signale un vol (voir _handle_reuse).
     db.execute(
         delete(RefreshToken).where(
             RefreshToken.user_id == user.id,
-            or_(RefreshToken.expires_at <= utcnow(), RefreshToken.revoked_at.is_not(None)),
+            RefreshToken.expires_at <= utcnow(),
         )
         .execution_options(synchronize_session=False)
     )
@@ -110,17 +164,39 @@ def login(
     return UserOut.model_validate(user)
 
 
-@router.post(
-    "/refresh",
-    status_code=status.HTTP_204_NO_CONTENT,
-    response_class=Response,
-    responses={401: {"description": "Refresh token absent, invalide, expiré ou révoqué"}},
-)
-def refresh(request: Request, db: DbSession, settings: SettingsDep) -> Response:
-    raw = request.cookies.get(REFRESH_COOKIE_NAME)
-    if not raw:
-        return _unauthorized_and_clear(settings, "Refresh token absent")
+def _handle_reuse(db: Session, raw: str, settings: Settings) -> bool:
+    """Un refresh token déjà utilisé revient : soit deux onglets du joueur ont
+    renouvelé en même temps, soit le jeton a été copié. Passé un court délai, on
+    suppose le vol et on ferme toutes les sessions du compte, car rien ne permet de
+    savoir laquelle est la bonne.
 
+    Renvoie True si l'appelant doit garder ses cookies (deux onglets).
+    """
+    used = db.scalar(select(RefreshToken).where(RefreshToken.token_hash == hash_refresh_token(raw)))
+    if used is None or used.revoked_at is None:
+        return False
+
+    now = utcnow()
+    grace = timedelta(seconds=settings.refresh_reuse_grace_seconds)
+    revoked_at = used.revoked_at
+    if revoked_at.tzinfo is None:  # SQLite (tests) rend des dates UTC sans fuseau
+        revoked_at = revoked_at.replace(tzinfo=UTC)
+    if now - revoked_at <= grace:
+        return True
+
+    db.execute(
+        update(RefreshToken)
+        .where(RefreshToken.user_id == used.user_id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=now)
+        .execution_options(synchronize_session=False)
+    )
+    db.commit()
+    logger.warning("Jeton de session réutilisé : sessions du compte %s fermées", used.user_id)
+    return False
+
+
+def _renew(db: Session, raw: str, response: Response, settings: Settings) -> User | None:
+    """Échange un refresh token valide contre une nouvelle session, sinon renvoie None."""
     now = utcnow()
     # FOR UPDATE : si deux refresh arrivent en même temps avec le même token,
     # le second attend le premier, puis ne trouve plus de token valide.
@@ -136,12 +212,64 @@ def refresh(request: Request, db: DbSession, settings: SettingsDep) -> Response:
     user = db.get(User, token.user_id) if token is not None else None
     if token is None or user is None:
         db.rollback()
-        return _unauthorized_and_clear(settings, "Refresh token invalide ou expiré")
+        return None
 
     token.revoked_at = now  # rotation : l'ancien token ne resservira plus
-    response = Response(status_code=status.HTTP_204_NO_CONTENT)
     _open_session(db, user, response, settings)
     db.commit()
+    return user
+
+
+@router.post("/session", response_model=SessionOut)
+def session(
+    request: Request, response: Response, db: DbSession, settings: SettingsDep
+) -> SessionOut:
+    """Qui est connecté ? Renouvelle la session si besoin, et répond toujours 200.
+
+    Ne pas être connecté n'est pas une erreur : avec /me, chaque visiteur aurait vu des
+    erreurs 401 dans la console de son navigateur.
+    """
+    raw = request.cookies.get(REFRESH_COOKIE_NAME)
+    try:
+        user = get_current_user(request, db)
+        claims = decode_access_token(request.cookies[ACCESS_COOKIE_NAME])
+        left = int(claims["exp"] - utcnow().timestamp())
+        if left > RENEW_BEFORE_SECONDS or not raw:
+            return SessionOut(user=UserOut.model_validate(user), expires_in=max(0, left))
+    except HTTPException:
+        pass
+
+    if not raw:
+        return SessionOut()
+    user = _renew(db, raw, response, settings)
+    if user is not None:
+        return SessionOut(
+            user=UserOut.model_validate(user), expires_in=settings.access_token_ttl_minutes * 60
+        )
+    if _handle_reuse(db, raw, settings):
+        return SessionOut(retry=True)
+    clear_auth_cookies(response, settings)
+    return SessionOut()
+
+
+@router.post(
+    "/refresh",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    responses={401: {"description": "Refresh token absent, invalide, expiré ou révoqué"}},
+)
+def refresh(request: Request, db: DbSession, settings: SettingsDep) -> Response:
+    raw = request.cookies.get(REFRESH_COOKIE_NAME)
+    if not raw:
+        return _unauthorized_and_clear(settings, "Refresh token absent")
+
+    response = Response(status_code=status.HTTP_204_NO_CONTENT)
+    if _renew(db, raw, response, settings) is None:
+        detail = "Refresh token invalide ou expiré"
+        if _handle_reuse(db, raw, settings):
+            # Les bons cookies viennent d'être posés par l'autre onglet : ne pas les effacer.
+            return JSONResponse({"detail": detail}, status_code=status.HTTP_401_UNAUTHORIZED)
+        return _unauthorized_and_clear(settings, detail)
     return response
 
 

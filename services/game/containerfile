@@ -1,5 +1,16 @@
-FROM docker.io/node:20-alpine
+FROM docker.io/node:24.24.0-alpine
+
+ENV NODE_ENV=production
+
+WORKDIR /app
+
+# npm ci installe exactement les versions du package-lock.json.
 COPY package*.json ./
-RUN npm install
+RUN npm ci --omit=dev
+
 COPY src ./src
+
+# Utilisateur sans droits fourni par l'image node (uid 1000).
+USER node
+
 CMD ["node", "src/index.js"]

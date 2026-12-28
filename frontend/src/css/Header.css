@@ -256,3 +256,82 @@
   background-color: color-mix(in oklch, var(--color-destructive, #c0392b) 20%, transparent);
   color: #ff6b6b;
 }
+
+/* --- Menu du joueur en vrai bouton --- */
+.header-menu {
+  position: relative;
+}
+button.header-player {
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.header-player:focus-visible,
+.dropdown-item:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+.avatar-wrapper {
+  width: 44px;
+  height: 44px;
+}
+.level-badge {
+  bottom: -12px;
+  right: 50%;
+  transform: translateX(50%);
+  font-size: 0.75rem;
+}
+.player-pseudo {
+  font-size: 1rem;
+}
+.player-classe {
+  font-size: 0.75rem;
+}
+.xp-text {
+  font-size: 0.8rem;
+}
+.dropdown-menu {
+  right: 54px;
+  top: calc(100% + 4px);
+  margin-right: 0;
+  background: #1f1610;
+}
+.dropdown-item {
+  font-size: 1.02rem;
+}
+
+/* --- Petits écrans --- */
+@media (max-width: 820px) {
+  .header,
+  .header-connecte {
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    padding: 10px 14px;
+  }
+  .site-name,
+  .Transcendence {
+    margin: 0;
+    font-size: 1.5rem;
+  }
+  .header-right {
+    gap: 12px;
+    margin-left: auto;
+  }
+  .header-stats {
+    display: none;
+  }
+  .header-player {
+    margin: 0;
+  }
+  .player-info {
+    display: none;
+  }
+  button.header-player {
+    padding: 4px 4px 10px;
+    border-color: transparent;
+    background: none;
+  }
+  .dropdown-menu {
+    right: 0;
+  }
+}

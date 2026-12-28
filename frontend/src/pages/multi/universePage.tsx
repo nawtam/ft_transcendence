@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useUniverse } from '../../context/multi/universeContext';
 import { getGamesByUniverse, modeLabels } from '../../context/multi/games';
 import type { Game, GameMode } from '../../context/multi/games';
+import { messageErreur } from '../../connexion/api';
 import GameCard from '../../composants/GameCard';
 import ModaleCreerPartie from '../../composants/ModaleCreerPartie';
 import ModaleRejoindrePartie from '../../composants/ModaleRejoindrePartie';
@@ -34,6 +35,7 @@ export default function universePage() {
   // undefined le temps que la vérification ci-dessous s'exécute.
   const [parties, setParties] = useState<Game[]>([]);
   const [chargementParties, setChargementParties] = useState(true);
+  const [erreur, setErreur] = useState('');
  
   useEffect(() => {
     if (!universe) return;
@@ -41,10 +43,11 @@ export default function universePage() {
     setChargementParties(true);
  
     getGamesByUniverse(universe.id).then((liste) => {
-      if (!annule) {
-        setParties(liste);
-        setChargementParties(false);
-      }
+      if (!annule) setParties(liste);
+    }).catch((err) => {
+      if (!annule) setErreur(messageErreur(err));
+    }).finally(() => {
+      if (!annule) setChargementParties(false);
     });
  
     return () => {
@@ -133,7 +136,7 @@ export default function universePage() {
             ))}
           </div>
         ) : (
-          <p className="page-univers__vide">Aucune partie ne correspond à ce filtre pour le moment.</p>
+          <p className="page-univers__vide">{erreur || 'Aucune partie ne correspond à ce filtre pour le moment.'}</p>
         )}
       </div>
  

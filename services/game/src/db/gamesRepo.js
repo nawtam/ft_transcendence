@@ -1,12 +1,22 @@
 const { Pool } = require('pg');
 
+let vaultPassword = null;
+
 const pool = new Pool({
     host: process.env.PGHOST || 'postgres',
     port: Number(process.env.PGPORT || 5432),
     user: process.env.PGUSER || 'game_user',
-    password: process.env.PGPASSWORD,
+    // Fonction : pg la rappelle à chaque connexion, après lecture éventuelle dans Vault.
+    password: () => vaultPassword || process.env.PGPASSWORD,
     database: process.env.PGDATABASE || 'db_game',
 });
+
+// Une connexion coupée par Postgres ne doit pas arrêter le service.
+pool.on('error', (err) => console.error('postgres', err.message));
+
+function setPassword(password) {
+  vaultPassword = password;
+}
 
 async function initGamesTable() {
   await pool.query(`
@@ -36,4 +46,4 @@ async function loadGames() {
   return rows.map((row) => row.state);
 }
 
-module.exports = { pool, initGamesTable, saveGame, loadGames };
+module.exports = { pool, initGamesTable, saveGame, loadGames, setPassword };

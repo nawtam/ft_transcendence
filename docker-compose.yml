@@ -1,10 +1,42 @@
+# Lancement : « make » (ou « start.cmd » sous Windows). Tout se prépare tout seul,
+# voir le service « setup » plus bas.
+
+# Un réseau par usage : un service compromis ne voit que ce dont il a besoin.
+#   facade  gateway → auth, game          (le gateway ne voit ni la base, ni Vault, ni l'IA)
+#   donnees auth, game, ia, vault → postgres
+#   coffre  auth, game, ia, setup → vault (sans accès à Internet)
+#   oracle  game → ia                     (l'IA sort sur Internet pour Groq)
 networks:
-  jdr-network:
+  facade:
+    driver: bridge
+  donnees:
+    driver: bridge
+  coffre:
+    driver: bridge
+    internal: true
+  oracle:
     driver: bridge
 
 volumes:
   pgdata:
   vault-data:
+  # Clés qui déverrouillent Vault : montées dans « setup » seulement.
+  vault-keys:
+  # Identifiant Vault de chaque service : chacun ne monte que le sien.
+  vault-auth:
+  vault-game:
+  vault-ia:
+  certs:
+
+# Pour nos propres services : aucun droit système, et aucun moyen d'en regagner.
+x-durci: &durci
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  # Relance après une panne. Pas de relance au démarrage de l'ordinateur : Vault
+  # serait verrouillé, il faut repasser par « make ».
+  restart: on-failure
 
 services:
 
@@ -14,9 +46,9 @@ services:
       dockerfile: gateway/containerfile
     # Seul point d'entrée du projet : tout passe par le WAF.
     ports:
-      - "2026:8443"
+      - "${SITE_PORT:-2026}:8443"
     environment:
-      # Certificat monté ci-dessous (au lieu de celui auto-généré par l'image).
+      # Certificat créé par le service « setup ».
       SSL_CERT_FILE: /etc/nginx/certs/server.crt
       SSL_CERT_KEY_FILE: /etc/nginx/certs/server.key
       # WAF : On = bloque vraiment (DetectionOnly = journalise seulement).
@@ -27,36 +59,76 @@ services:
       # Seuil du score d'anomalie : une requête qui l'atteint est bloquée (403).
       ANOMALY_INBOUND: "5"
       ANOMALY_OUTBOUND: "4"
+      # Journal des requêtes bloquées : quelle règle, quelle adresse. Sans les en-têtes ni
+      # le corps : ils contiennent les cookies de session et les messages.
+      MODSEC_AUDIT_LOG_PARTS: "AHZ"
     volumes:
-      - ./gateway/certs:/etc/nginx/certs:ro,Z
+      - certs:/etc/nginx/certs:ro
+    # Le contrôle vient de l'image ; on le rapproche pour savoir vite que le site est prêt.
+    healthcheck:
+      interval: 5s
+    security_opt:
+      - no-new-privileges:true
+    restart: on-failure
     networks:
-      - jdr-network
+      - facade
+    # Attendre les deux services : quand « make » rend la main, le site est prêt.
     depends_on:
-      - auth
-      - game
+      auth:
+        condition: service_healthy
+      game:
+        condition: service_healthy
 
   vault:
-    image: docker.io/hashicorp/vault:1.17
+    image: docker.io/hashicorp/vault:1.17.6
     cap_add:
       - IPC_LOCK
     volumes:
-      - vault-data:/vault/data:Z
+      - vault-data:/vault/data
       - ./vault/config:/vault/config:Z
     environment:
       VAULT_ADDR: "http://127.0.0.1:8200"
     entrypoint: vault server -config=/vault/config/vault.hcl
+    restart: on-failure
     networks:
-      - jdr-network
+      - coffre
+      - donnees
 
+  # Se lance, prépare le certificat et Vault, puis s'arrête (« Exited (0) » est normal).
+  setup:
+    build:
+      context: ./vault
+      dockerfile: setup/containerfile
+    environment:
+      VAULT_ADDR: "http://vault:8200"
+      VAULT_MANAGER_PASSWORD: ${VAULT_MANAGER_PASSWORD:?Lancez « make » (ou start.cmd) qui crée le fichier .env}
+      GAME_DB_PASSWORD: ${GAME_DB_PASSWORD:?Lancez « make » (ou start.cmd) qui crée le fichier .env}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+    volumes:
+      - vault-keys:/vault/setup
+      - vault-auth:/secrets/auth
+      - vault-game:/secrets/game
+      - vault-ia:/secrets/ia
+      - certs:/certs
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - coffre
+    depends_on:
+      vault:
+        condition: service_started
+      postgres:
+        condition: service_healthy
 
   auth:
+    <<: *durci
     build:
       context: ./services/auth
       dockerfile: containerfile
     environment:
       VAULT_ADDR: "http://vault:8200"
-      VAULT_ROLE_ID: ${AUTH_VAULT_ROLE_ID}
-      VAULT_SECRET_ID_FILE: /run/secrets/auth_vault_secret_id
+      VAULT_ROLE_ID: auth-service
+      VAULT_SECRET_ID_FILE: /run/vault/secret_id
       DB_HOST: postgres
       DB_PORT: "5432"
       DB_NAME: db_auth
@@ -64,83 +136,125 @@ services:
       ACCESS_TOKEN_TTL_MINUTES: "15"
       REFRESH_TOKEN_TTL_DAYS: "7"
       REFRESH_COOKIE_PATH: "/api/auth"
-      COOKIE_SECURE: "false"
-    secrets:
-      - auth_vault_secret_id
+      # Le site est toujours servi en HTTPS : les cookies ne partent jamais en clair.
+      COOKIE_SECURE: "true"
+    volumes:
+      - vault-auth:/run/vault:ro
     networks:
-      - jdr-network
+      - facade
+      - donnees
+      - coffre
     depends_on:
-      postgres:
-        condition: service_healthy
-      vault:
-        condition: service_started
+      setup:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     # Pas de "ports:" : le service n'est joignable que via le gateway (WAF).
 
   game:
+    <<: *durci
     build:
       context: ./services/game
       dockerfile: containerfile
     environment:
+      # "production" désactive SKIP_JWT et les routes de test, quoi qu'il arrive.
+      NODE_ENV: production
       PGHOST: postgres
       PGPORT: "5432"
       PGUSER: game_user
-      PGPASSWORD: ${GAME_DB_PASSWORD}
       PGDATABASE: db_game
       IA_SERVICE_URL: http://ia:8000
       SKIP_JWT: "0"
-      JWT_PUBLIC_KEY_FILE: /run/jwt_public.pem
       JWT_ISSUER: "auth"
       JWT_AUDIENCE: "rpg"
-      UNIVERSE_DIR: /app/universe/medieval  
+      # Contenu du jeu, monté depuis database/content/universe.
+      UNIVERSE_DIR: /app/universe/medieval
+      # Mot de passe Postgres et clé publique des sessions : lus dans Vault.
+      VAULT_ADDR: "http://vault:8200"
+      VAULT_ROLE_ID: game-service
+      VAULT_SECRET_ID_FILE: /run/vault/secret_id
     volumes:
-      - ./services/game/secrets/jwt_public.pem:/run/jwt_public.pem:ro
+      - vault-game:/run/vault:ro
       - ./database/content/universe:/app/universe:ro
     # Pas de "ports:" : le service n'est joignable que via le gateway (WAF).
     networks:
-      - jdr-network
+      - facade
+      - donnees
+      - coffre
+      - oracle
     depends_on:
-      postgres:
-        condition: service_healthy
+      setup:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
   ia:
+    <<: *durci
     build:
       context: ./services/ia
       dockerfile: containerfile
-    env_file:
-      - ./.env
+    # Liste explicite, et surtout pas "env_file: .env" : l'IA recevrait sinon les
+    # mots de passe administrateur de Postgres et de Vault, dont elle n'a pas besoin.
     environment:
-      - DATABASE_URL
-      - AI_DATABASE_URL
-      - GROQ_API_KEY
-      - LANGCHAIN_TRACING_V2
-      - LANGCHAIN_API_KEY
-      - LANGCHAIN_PROJECT
+      DATABASE_URL: postgres://ai_user:${AI_DB_PASSWORD}@postgres:5432/db_ai
+      # La clé Groq du .env passe par Vault : elle n'apparaît pas ici.
+      VAULT_ADDR: "http://vault:8200"
+      VAULT_ROLE_ID: ia-service
+      VAULT_SECRET_ID_FILE: /run/vault/secret_id
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+      LANGCHAIN_TRACING_V2: ${LANGCHAIN_TRACING_V2:-false}
+      LANGCHAIN_API_KEY: ${LANGCHAIN_API_KEY:-}
+      LANGCHAIN_PROJECT: ${LANGCHAIN_PROJECT:-}
+    volumes:
+      - vault-ia:/run/vault:ro
     networks:
-      - jdr-network
+      - oracle
+      - donnees
+      - coffre
     depends_on:
-      postgres:
-        condition: service_healthy
+      setup:
+        condition: service_completed_successfully
+        # Clé Groq changée dans le .env : l'IA ne la lit qu'à son démarrage, on la relance.
+        restart: true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
   postgres:
-    image: docker.io/pgvector/pgvector:pg16
+    image: docker.io/pgvector/pgvector:1.0.0-pg16
     environment:
-      POSTGRES_USER: ${POSTGRES_ADMIN_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD}
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:?Lancez « make » (ou start.cmd) qui crée le fichier .env}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Lancez « make » (ou start.cmd) qui crée le fichier .env}
       GAME_DB_PASSWORD: ${GAME_DB_PASSWORD}
-      AI_DB_PASSWORD: ${AI_DB_PASSWORD}
+      AI_DB_PASSWORD: ${AI_DB_PASSWORD:?Lancez « make » (ou start.cmd) qui crée le fichier .env}
       VAULT_MANAGER_PASSWORD: ${VAULT_MANAGER_PASSWORD}
     ports:
-      - "127.0.0.1:5433:5432"
+      # Pour ouvrir la base avec un outil, depuis cette machine seulement.
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data:Z
+      - pgdata:/var/lib/postgresql/data
       - ./database/init:/docker-entrypoint-initdb.d:Z
+    security_opt:
+      - no-new-privileges:true
+    restart: on-failure
     networks:
-      - jdr-network
+      - donnees
     healthcheck:
-        test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_ADMIN_USER}"]
-        interval: 2s
-        timeout: 3s
-        retries: 10
-secrets:
-  auth_vault_secret_id:
-    file: ./services/auth/secrets/vault_secret_id.txt
+      # Par le réseau, et pas par la prise locale : pendant la première création de la
+      # base, celle-ci répond déjà alors que les scripts ne sont pas finis.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s

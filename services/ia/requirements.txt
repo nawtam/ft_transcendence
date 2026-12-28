@@ -1,6 +1,9 @@
-fastapi
-uvicorn
-langchain-groq
-langgraph
-asyncpg
-python-dotenv
+# Versions figées : une mise à jour se fait exprès, pas au hasard d'un build.
+fastapi==0.168.3
+uvicorn==0.58.0
+langchain-groq==1.2.1
+langchain-core==1.9.5
+langgraph==1.3.5
+pydantic==2.14.4
+asyncpg==0.32.0
+python-dotenv==1.2.4

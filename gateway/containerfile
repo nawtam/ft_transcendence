@@ -1,4 +1,4 @@
-FROM docker.io/node:20-alpine AS frontend-build
+FROM docker.io/node:24.24.0-alpine AS frontend-build
 
 RUN apk add --no-cache libc6-compat
 
@@ -13,13 +13,14 @@ RUN ./node_modules/.bin/vite build
 
 # Image nginx + ModSecurity v3 + OWASP Core Rule Set (le WAF).
 # Elle tourne en utilisateur non-root (nginx, uid 101).
-FROM docker.io/owasp/modsecurity-crs:nginx-alpine
+FROM docker.io/owasp/modsecurity-crs:4.31.0-nginx-alpine-202612200312
 
 # Au démarrage, l'image remplit les *.template avec les variables
 # d'environnement puis écrit le résultat dans /etc/nginx/conf.d/.
 # On remplace son template de serveur par le nôtre (routes /api/auth,
 # /api/game, WebSocket, fichiers statiques).
 COPY gateway/nginx.conf /etc/nginx/templates/conf.d/default.conf.template
+COPY gateway/waf-exceptions.conf /etc/modsecurity.d/owasp-crs/rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf
 COPY --from=frontend-build /app/dist /usr/share/nginx/html
 
 # Port HTTPS interne (> 1024 car on n'est pas root). Le compose le publie en 2026.

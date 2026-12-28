@@ -9,6 +9,11 @@
       "path_template": "database/content/universe/{universe}/universe.json",
       "description": "Fichier racine de l'univers (un seul, à la racine du dossier de l'univers)"
     },
+    "rules": {
+      "schema": "rules.schema.json",
+      "path_template": "database/content/universe/{universe}/regles.json",
+      "description": "Formule de combat, capacités, répliques selon l'état du jeu, synonymes"
+    },
     "character": {
       "schema": "character.schema.json",
       "path_template": "database/content/universe/{universe}/characters/*.json"

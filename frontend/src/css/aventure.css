@@ -194,3 +194,30 @@
   background: var(--arcane-15);
 }
  
+
+/* Textes du royaume : assez grands pour être lus. */
+.btn-play {
+  text-decoration: none;
+}
+.lieu-nom,
+.quete-aventure-titre {
+  font-size: 1rem;
+}
+.lieu-desc,
+.quete-aventure-desc {
+  font-size: 0.92rem;
+  line-height: 1.35;
+}
+.liste-lieux {
+  max-height: 20rem;
+}
+.box-main > .contenu-perso {
+  position: relative;
+  z-index: 1;
+  padding: 0 1.5rem;
+}
+.plus-tard {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 1rem;
+}

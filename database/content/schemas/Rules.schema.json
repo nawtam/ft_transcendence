@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rules.schema.json",
+  "title": "Règles du jeu d'un univers (combat, capacités, répliques selon l'état, synonymes)",
+  "type": "object",
+  "additionalProperties": false,
+  "$defs": {
+    "mots": { "type": "object", "additionalProperties": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 2 } } },
+    "lignes": { "type": "array", "minItems": 1, "items": { "type": "integer", "minimum": 0 } }
+  },
+  "properties": {
+    "note": { "type": "string" },
+    "joueur": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pv": { "type": "integer", "minimum": 1 },
+        "points_a_repartir": { "type": "integer", "minimum": 0 },
+        "bonus_max_par_statistique": { "type": "integer", "minimum": 0 },
+        "arme_de_base": { "type": "object", "required": ["name", "attaque"], "properties": { "name": { "type": "string" }, "attaque": { "type": "number" } } },
+        "statistique_attaque": { "type": "object", "additionalProperties": { "enum": ["force", "agilite", "intelligence", "charisme"] } }
+      },
+      "required": ["pv", "points_a_repartir", "bonus_max_par_statistique", "arme_de_base", "statistique_attaque"]
+    },
+    "combat": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "de": { "type": "integer", "minimum": 2 },
+        "echanges_par_action": { "type": "integer", "minimum": 1, "maximum": 20 },
+        "part_attaque_adverse": { "type": "number", "exclusiveMinimum": 0 },
+        "agilite_pour_un_point_de_defense": { "type": "number", "exclusiveMinimum": 0 },
+        "seuil_de_fuite": { "type": "number", "minimum": 0, "maximum": 1 },
+        "meute_a_partir_de_joueurs": { "type": "integer", "minimum": 1 }
+      },
+      "required": ["de", "echanges_par_action", "part_attaque_adverse", "agilite_pour_un_point_de_defense", "seuil_de_fuite", "meute_a_partir_de_joueurs"]
+    },
+    "capacites": { "type": "object", "additionalProperties": { "type": "object", "required": ["effet", "delai_tours"], "properties": { "effet": { "enum": ["rempart", "discretion", "savoir", "soin"] }, "delai_tours": { "type": "integer", "minimum": 0 } } } },
+    "repos": { "type": "array", "items": { "type": "object", "required": ["place", "soin", "texte"], "additionalProperties": false, "properties": { "place": { "$ref": "common.schema.json#/$defs/slug" }, "soin": { "type": "integer", "minimum": 1 }, "texte": { "type": "string" } } } },
+    "enigme": { "type": "object", "required": ["npc", "object", "quest", "replique", "reponses", "recompense"] },
+    "offrande": { "type": "object", "required": ["npc", "quest", "items", "texte"] },
+    "distillation": { "type": "object", "required": ["npc", "quest", "ingredient", "choix"] },
+    "repliques": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["toujours"],
+        "properties": {
+          "cas": { "type": "array", "items": { "type": "object", "required": ["si", "lignes"], "additionalProperties": false, "properties": { "si": { "type": "string" }, "lignes": { "$ref": "#/$defs/lignes" } } } },
+          "toujours": { "$ref": "#/$defs/lignes" },
+          "audience": { "$ref": "#/$defs/lignes" },
+          "sujets": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } }
+        }
+      }
+    },
+    "synonymes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "places": { "$ref": "#/$defs/mots" }, "npcs": { "$ref": "#/$defs/mots" }, "items": { "$ref": "#/$defs/mots" }, "monsters": { "$ref": "#/$defs/mots" }, "objects": { "$ref": "#/$defs/mots" }, "characters": { "$ref": "#/$defs/mots" } }
+    }
+  },
+  "required": ["joueur", "combat", "capacites", "repliques", "synonymes"]
+}

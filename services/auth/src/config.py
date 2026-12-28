@@ -51,6 +51,9 @@ class Settings(BaseSettings):
     refresh_token_ttl_days: int = 7
     jwt_issuer: str = "auth"
     jwt_audience: str = "rpg"
+    # Deux onglets peuvent renouveler la session au même instant : pendant ce
+    # délai, un jeton déjà utilisé n'est pas traité comme un vol.
+    refresh_reuse_grace_seconds: int = 10
 
     # --- Cookies ----------------------------------------------------------
     # True en prod (HTTPS). Mettre COOKIE_SECURE=false uniquement pour du

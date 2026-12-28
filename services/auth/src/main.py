@@ -17,10 +17,14 @@ from contextlib import asynccontextmanager
 from typing import Any, TypeVar
 
 from fastapi import FastAPI, Request, status
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from src.config import Settings, get_settings
 from src.db.session import DatabaseManager
+from src.origin import install_origin_check
+from src.rate_limit import AuthLimits
 from src.routers import auth
 from src.security import configure_jwt
 from src.vault_client import CredentialRotator, VaultClient
@@ -83,7 +87,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 def create_app(lifespan: Any = lifespan) -> FastAPI:
     app = FastAPI(title="auth-service", lifespan=lifespan)
+    app.state.limits = AuthLimits()
+    install_origin_check(app)
     app.include_router(auth.router)
+
+    @app.exception_handler(RequestValidationError)
+    def invalid_request(request: Request, exc: RequestValidationError) -> JSONResponse:
+        """Comme FastAPI, mais sans recopier la saisie : elle contient le mot de passe."""
+        errors = [{k: e[k] for k in ("type", "loc", "msg")} for e in exc.errors()]
+        return JSONResponse(
+            {"detail": jsonable_encoder(errors)},
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        )
 
     @app.get("/health", tags=["health"])
     def health() -> dict[str, str]:
@@ -96,15 +111,16 @@ def create_app(lifespan: Any = lifespan) -> FastAPI:
         rotator = getattr(request.app.state, "rotator", None)
         try:
             request.app.state.db.ping()
-        except Exception as exc:
+        except Exception:
+            logger.exception("Postgres ne répond pas")
             return JSONResponse(
-                {"status": "unavailable", "database": str(exc)},
+                {"status": "unavailable", "database": "unreachable"},
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
         if rotator is not None and not rotator.healthy:
             # La base répond encore, mais la maintenance du credential échoue :
             # on le signale sans couper le trafic.
-            return JSONResponse({"status": "degraded", "vault": rotator.last_error})
+            return JSONResponse({"status": "degraded", "vault": "credential maintenance failing"})
         return JSONResponse({"status": "ok"})
 
     return app

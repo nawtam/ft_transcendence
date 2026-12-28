@@ -1,63 +1,115 @@
 """
-CONTRACT: Game <-> IA (internal HTTP, game service only)
+CONTRAT game <-> ia (HTTP interne, appelé par le service game uniquement)
 
-Flow per player message:
-  1. POST /interpret  → intent OR clarification
-  2. If clarification → send text to player, STOP
-  3. Game applies rules from intent.result.action -> updates db_game
-  4. POST /narrate with game_result (official mechanical outcome)
-  5. Send narrator_message to player
+Pour chaque message d'un joueur :
+  1. POST /interpret  → intention structurée (voir intention.py), ou null
+  2. game cherche la cible dans la base, juge l'action selon les règles et change l'état
+  3. POST /narrate avec game_result, le résultat officiel
+  4. game envoie narrator_message au joueur
 
-Intent shape (InterpretResponse.intent):
-  { "tool_name": "...", "args": {...}, "result": { "success": true, "action": "...", ... } }
+Si /interpret rend null ou tombe en panne, game utilise son interpréteur local :
+le jeu continue sans IA, avec des récits tirés de la base de contenu.
 
-Actions game must handle (intent.result.action):
-  attack   -> combat, HP enemies/player
-  picked_up -> inventory + room_items
-  used     -> consumable effects
-  move     -> location + reload room
-  examine  -> flavor_only, no DB required (describe room)
-
-IA never mutates gameplay state — game persists everything.
+L'IA ne modifie jamais l'état de la partie et n'annonce jamais un résultat.
 """
 
+from typing import Annotated, Any, Optional
+
 from pydantic import BaseModel, Field
-from typing import Any, Optional
+
+from src.schemas.intention import Intention
+
+# Mêmes plafonds que le service game, avec de la marge : une requête qui les
+# dépasse ne vient pas du jeu.
+Name = Annotated[str, Field(max_length=200)]
+Text = Annotated[str, Field(max_length=600)]
+MAX_USER_MESSAGE = 500
+MAX_HISTORY = 60
 
 
-class InventoryItem(BaseModel):
-    name: str
-    type: str
+class Nomme(BaseModel):
+    id: Name
+    nom: Name
 
-class PlayerStats(BaseModel):
-    hp: int
-    max_hp: int
-    location: str = "unknown"
-    inventory: list[InventoryItem] = Field(default_factory=list)
 
-class WorldState(BaseModel):
-    current_room: str = "unknown"
-    room_items: list[InventoryItem] = Field(default_factory=list)
-    available_exits: list[str] = Field(default_factory=list)
+class Sortie(Nomme):
+    ouvert: bool = True
+
+
+class Ennemi(Nomme):
+    pv: int = 0
+
+
+class Decor(Nomme):
+    action: Name = ""
+
+
+class Joueur(BaseModel):
+    nom: Name = "Aventurier"
+    classe: Name = ""
+    pv: int = 0
+    pv_max: int = 0
+    inventaire: list[Nomme] = Field(default_factory=list, max_length=200)
+    capacite: Name = ""
+    en_barque: bool = False
+
+
+class Attente(BaseModel):
+    """Ce que le jeu vient de demander au joueur : énigme, choix, confirmation."""
+
+    type: Name
+    question: Text = ""
+    options: list[Name] = Field(default_factory=list, max_length=20)
+
+
+class Scene(BaseModel):
+    """Seulement ce que le joueur a sous les yeux. Aucun secret n'y figure."""
+
+    lieu: Nomme
+    sorties: list[Sortie] = Field(default_factory=list, max_length=20)
+    personnes: list[Nomme] = Field(default_factory=list, max_length=20)
+    ennemis: list[Ennemi] = Field(default_factory=list, max_length=50)
+    objets: list[Nomme] = Field(default_factory=list, max_length=200)
+    decor: list[Decor] = Field(default_factory=list, max_length=20)
+    compagnons: list[Nomme] = Field(default_factory=list, max_length=10)
+    joueur: Joueur = Field(default_factory=Joueur)
+    quetes: list[Text] = Field(default_factory=list, max_length=20)
+    carte: list[Nomme] = Field(default_factory=list, max_length=60)
+    attente: Optional[Attente] = None
+
 
 class InterpretRequest(BaseModel):
-    user_message: str
-    messages_history: list[dict[str, str]] = Field(default_factory=list)
-    player_stats: PlayerStats
-    universe_context: str
-    world_state: WorldState
-    world_flags: list[str] = Field(default_factory=list)
-    recent_events: list[dict[str, Any]] = Field(default_factory=list)
+    user_message: str = Field(min_length=1, max_length=MAX_USER_MESSAGE)
+    messages_history: list[dict[str, str]] = Field(default_factory=list, max_length=MAX_HISTORY)
+    universe_context: Name
+    scene: Scene
+    recent_events: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
+
 
 class InterpretResponse(BaseModel):
-    intent: Optional[dict] = None
-    clarification: Optional[str] = None
+    intention: Optional[Intention] = None
+    erreur: Optional[str] = None
+
+
+class Interlocuteur(BaseModel):
+    nom: Name = ""
+    voix: Text = ""
+    caractere: Text = ""
+
+
+class SceneRecit(BaseModel):
+    lieu: Name = ""
+    ambiance: Text = ""
+    pnj: Optional[Interlocuteur] = None
+
 
 class NarrateRequest(BaseModel):
-    user_message: str
-    messages_history: list[dict[str, str]] = Field(default_factory=list)
-    universe_context: str
+    user_message: str = Field(min_length=1, max_length=MAX_USER_MESSAGE)
+    messages_history: list[dict[str, str]] = Field(default_factory=list, max_length=MAX_HISTORY)
+    universe_context: Name
+    scene: SceneRecit = Field(default_factory=SceneRecit)
     game_result: dict[str, Any]
+
 
 class NarrateResponse(BaseModel):
     narrator_message: str

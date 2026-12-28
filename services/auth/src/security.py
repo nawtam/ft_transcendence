@@ -162,7 +162,7 @@ def set_auth_cookies(
         path="/",
         secure=settings.cookie_secure,
         httponly=True,
-        samesite="lax",
+        samesite="strict",
     )
     response.set_cookie(
         REFRESH_COOKIE_NAME,
@@ -171,18 +171,22 @@ def set_auth_cookies(
         path=settings.refresh_cookie_path,
         secure=settings.cookie_secure,
         httponly=True,
-        samesite="lax",
+        samesite="strict",
     )
 
 
 def clear_auth_cookies(response: Response, settings: Settings) -> None:
     response.delete_cookie(
-        ACCESS_COOKIE_NAME, path="/", secure=settings.cookie_secure, httponly=True, samesite="lax"
+        ACCESS_COOKIE_NAME,
+        path="/",
+        secure=settings.cookie_secure,
+        httponly=True,
+        samesite="strict",
     )
     response.delete_cookie(
         REFRESH_COOKIE_NAME,
         path=settings.refresh_cookie_path,
         secure=settings.cookie_secure,
         httponly=True,
-        samesite="lax",
+        samesite="strict",
     )

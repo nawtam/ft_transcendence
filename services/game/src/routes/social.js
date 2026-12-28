@@ -1,0 +1,59 @@
+/** Profil, amis, groupes et invitations. Les messages passent par le canal WebSocket. */
+const repo = require('../social/repo');
+const service = require('../social/service');
+const { getStats, getHistory } = require('../db/statsRepo');
+const { limits } = require('../security/rateLimit');
+const { cleanText } = require('../security/validate');
+
+function registerSocialRoutes(app, { requireAuth, tooMany }) {
+  /** Enveloppe commune : identité vérifiée, erreurs prévues traduites, les autres journalisées. */
+  const route = (method, path, handler) => app[method](path, requireAuth, async (req, res, next) => {
+    try {
+      const result = await handler(req, res);
+      if (res.headersSent) return undefined;
+      if (result?.ok === false) return res.status(result.status).json({ error: result.error });
+      return res.json(result);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  route('get', '/me', async (req) => {
+    await repo.touchProfile(req.userId, req.username);
+    const [profil, stats, historique] = await Promise.all([repo.getProfile(req.userId), getStats(req.userId), getHistory(req.userId)]);
+    return { ...profil, stats, historique, avatars: service.AVATARS };
+  });
+  route('post', '/me/avatar', async (req) => {
+    if (!service.AVATARS.includes(req.body?.avatar)) return { ok: false, status: 400, error: 'Emblème inconnu.' };
+    await repo.setAvatar(req.userId, req.body.avatar);
+    await service.refresh(req.userId, ...(await repo.listFriendIds(req.userId)));
+    return { ok: true };
+  });
+
+  route('get', '/players', async (req, res) => {
+    const quota = limits.search.take(req.userId);
+    if (!quota.ok) return tooMany(res, quota.retryAfter, 'Trop de recherches. Attends un peu.');
+    const query = cleanText(req.query.q, 30);
+    // Deux lettres au moins : la recherche sert à trouver un ami, pas à lister les comptes.
+    return { joueurs: query && query.length >= 2 ? await repo.searchPlayers(req.userId, query) : [] };
+  });
+
+  route('get', '/players/:id/profile', (req) => service.friendProfile(req.userId, req.params.id));
+
+  route('get', '/social', (req) => service.socialState(req.userId));
+  route('post', '/friends', (req) => service.requestFriend(req.userId, req.body?.userId));
+  route('post', '/friends/:id/:action', (req) => service.changeFriend(req.userId, req.params.id, req.params.action));
+
+  route('post', '/conversations', (req) => service.createGroup(req.userId, req.body || {}));
+  route('get', '/conversations/:id/messages', async (req) => {
+    const before = Number(req.query.before);
+    return { messages: await repo.listMessages(req.userId, req.params.id, Number.isSafeInteger(before) && before > 0 ? before : null) };
+  });
+  route('post', '/conversations/:id/leave', (req) => service.leaveGroup(req.userId, req.params.id));
+
+  route('post', '/invitations', (req) => service.inviteToGame(req.userId, req.body || {}));
+  route('post', '/invitations/:gameId/accept', (req) => service.answerInvitation(req.userId, req.params.gameId, true));
+  route('post', '/invitations/:gameId/decline', (req) => service.answerInvitation(req.userId, req.params.gameId, false));
+}
+
+module.exports = { registerSocialRoutes };

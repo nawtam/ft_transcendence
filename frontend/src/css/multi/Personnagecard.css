@@ -55,3 +55,21 @@
   text-transform: uppercase;
   color: var(--texte-attenue);
 }
+
+.carte-personnage {
+  color: inherit;
+  font-family: inherit;
+}
+.carte-personnage__portrait {
+  width: 84px;
+  height: 84px;
+  overflow: hidden;
+}
+/* Le portrait rond cadre le buste, pas les bottes. */
+.carte-personnage__portrait svg.illustration {
+  padding: 0;
+  border-radius: 0;
+}
+.carte-personnage__classe {
+  font-size: 0.9rem;
+}

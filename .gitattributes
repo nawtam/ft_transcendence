@@ -8,3 +8,6 @@
 Containerfile text eol=lf
 Dockerfile text eol=lf
 docker-compose.yml text eol=lf
+
+# Fichier de lancement Windows : cmd lit mal les fins de ligne Unix
+*.cmd text eol=crlf

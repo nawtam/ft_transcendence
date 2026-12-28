@@ -1,0 +1,99 @@
+{
+  "note": "Ajout de la nouvelle version : la base ne donnait ni formule de combat, ni effet chiffré des capacités. Tout ce qui se règle est ici. Les identifiants renvoient aux fiches du même univers.",
+  "joueur": {
+    "pv": 100,
+    "points_a_repartir": 5,
+    "bonus_max_par_statistique": 3,
+    "arme_de_base": { "name": "Épée", "attaque": 2 },
+    "statistique_attaque": { "guerrier": "force", "voleur": "agilite", "mage": "intelligence", "clerc": "charisme" }
+  },
+  "combat": {
+    "de": 6,
+    "echanges_par_action": 3,
+    "part_attaque_adverse": 0.5,
+    "agilite_pour_un_point_de_defense": 3,
+    "seuil_de_fuite": 0.35,
+    "meute_a_partir_de_joueurs": 3
+  },
+  "capacites": {
+    "sire-arthur": { "effet": "rempart", "defense": 6, "delai_tours": 2 },
+    "dame-yseult": { "effet": "discretion", "degats": 8, "delai_tours": 2 },
+    "morvan": { "effet": "savoir", "multiplicateur_alchimie": 1.5, "delai_tours": 2 },
+    "brianne": { "effet": "soin", "soin": 30, "delai_tours": 2 }
+  },
+  "repos": [{ "place": "taverne", "soin": 40, "texte": "Vous vous installez près du feu du Sanglier Doré. La chaleur des braises et un bol de ragoût vous rendent des forces." }],
+  "enigme": {
+    "npc": "dame-du-lac",
+    "object": "barque",
+    "quest": "voeu-dame-du-lac",
+    "replique": 1,
+    "reponses": ["eau"],
+    "recompense": "excalibur",
+    "indice_savoir": "Morvan se souvient d'un vieux traité : « brume, pierre de glace, berceau du vivant : une seule matière prend ces trois visages »."
+  },
+  "offrande": { "npc": "dame-du-lac", "quest": "voeu-dame-du-lac", "items": ["bouquet-fleurs", "fleur-sombre"], "texte": "La Dame du Lac porte les pétales à son visage, et une larme d'argent rejoint les eaux. Derrière elle, le rideau de la cascade s'écarte sans un bruit : une faille humide s'ouvre dans la roche." },
+  "distillation": { "npc": "sorcier", "quest": "vran-quest", "ingredient": "fleur-sombre", "choix": ["potion-soin", "poison-dragon"] },
+  "repliques": {
+    "aubergiste": { "toujours": [0, 1, 2], "sujets": { "pont vran sorcier malakor foret arche": 1, "roi aegon chateau langue grille recompense dragon balerion": 2 } },
+    "fleuriste": { "toujours": [0, 1, 2], "sujets": { "esprit eau dame lac legende parfum": 1, "foret nuit nocturne lune sombre sorcier vran malakor": 2, "bouquet fleur boutique": 0 } },
+    "forgeron": { "toujours": [0, 1, 2], "sujets": { "barricade foret passage nord": 0, "acier lingot ruine coffre dragon balerion ecaille arme": 1, "bouclier ecu protection defense": 2 } },
+    "sorcier": { "toujours": [0, 1, 2], "sujets": { "fleur lune elixir potion poison venin dragon alambic": 1 } },
+    "dame-du-lac": {
+      "cas": [
+        { "si": "!sur_la_barque", "lignes": [0, 3] },
+        { "si": "!excalibur_remise", "lignes": [1, 2, 3] }
+      ],
+      "toujours": [3],
+      "sujets": { "barque eau lac danger": 0, "enigme epee lame excalibur": 1, "terre fleur herbe passe siecle triste nostalgie solitude": 3 }
+    },
+    "roi": { "cas": [{ "si": "!langue_dragon_possedee", "lignes": [0] }], "toujours": [1], "audience": [2, 3, 4, 5] }
+  },
+  "synonymes": {
+    "places": {
+      "antre-dragon": ["antre", "grotte", "caverne", "repaire", "fosse"],
+      "chateau": ["chateau", "palais", "forteresse", "grilles", "salle du trone", "herse"],
+      "foret-sombre": ["foret", "bois", "clairiere", "sentier des ronces", "sous-bois"],
+      "forge": ["forge", "atelier"],
+      "lac": ["lac", "rive", "berge", "ponton", "cascade"],
+      "place-village": ["village", "place", "bourg", "place centrale", "centre", "boutique", "petite floraison"],
+      "pont-pierre": ["pont", "arche", "riviere", "tente"],
+      "ruines": ["ruines", "bastion", "armurerie", "vestiges", "decombres"],
+      "taverne": ["taverne", "auberge", "sanglier", "sanglier dore", "comptoir", "bar"]
+    },
+    "npcs": {
+      "aubergiste": ["aubergiste", "barnabe", "tavernier", "patron"],
+      "dame-du-lac": ["dame du lac", "dame", "apparition", "silhouette", "fee"],
+      "fleuriste": ["fleuriste", "clara", "marchande", "vendeuse"],
+      "forgeron": ["forgeron", "garrick", "armurier"],
+      "roi": ["roi", "aegon", "souverain", "majeste", "garde", "gardes", "sentinelle"],
+      "sorcier": ["sorcier", "malakor", "vran", "alchimiste", "magicien", "vieillard"]
+    },
+    "items": {
+      "acier-valyrien": ["acier", "lingot", "metal"],
+      "bouclier-valyrien": ["bouclier", "ecu"],
+      "bouquet-fleurs": ["bouquet", "fleurs sauvages", "fleur", "fleurs", "lys"],
+      "excalibur": ["excalibur", "lame sacree", "epee sacree"],
+      "fleur-sombre": ["fleur de lune", "fleur sombre", "fleur", "fleurs", "fleur nocturne"],
+      "langue-dragon": ["langue", "trophee"],
+      "poison-dragon": ["poison", "venin"],
+      "potion-soin": ["potion", "elixir", "fiole", "flammes bleues"]
+    },
+    "monsters": {
+      "dragon": ["dragon", "balerion", "fleau aile", "fleau", "bete ailee", "monstre aile"],
+      "gobelin-ronces": ["pillard", "gobelin", "creature"],
+      "loup-ombres": ["loup", "loups", "predateur"]
+    },
+    "objects": {
+      "barque": ["barque", "bateau", "embarcation"],
+      "coffre-ruines": ["coffre", "malle"],
+      "enclume": ["enclume"],
+      "puits": ["puits", "rubans", "margelle"]
+    },
+    "characters": {
+      "sire-arthur": ["arthur", "aldwin", "chevalier"],
+      "dame-yseult": ["yseult", "iseult", "voleuse"],
+      "morvan": ["morvan", "mage"],
+      "brianne": ["brianne", "pretresse"]
+    }
+  }
+}

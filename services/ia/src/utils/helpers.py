@@ -1,6 +1,13 @@
 from langchain_core.messages import AIMessage, HumanMessage
 
 
+def plain(value: object, limit: int = 120) -> str:
+    """Nom ou fait du jeu, rendu sûr dans une consigne : court, sur une seule
+    ligne, et sans < > pour ne pas pouvoir fermer une balise <world> ou <memory>."""
+    text = " ".join(str(value).split())
+    return text.replace("<", "(").replace(">", ")")[:limit]
+
+
 def format_messages_history(
     messages_history: list[dict[str, str]],
     user_message: str,

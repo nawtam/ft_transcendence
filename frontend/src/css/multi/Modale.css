@@ -17,7 +17,7 @@
   border-radius: 10px;
   padding: 22px 24px;
   color: var(--texte-clair, #f1e9db);
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: 'Cormorant Garamond', 'EB Garamond', Georgia, serif;
 }
 
 .modale__entete {
@@ -121,4 +121,37 @@
 .modale__valider:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+.modale__boite {
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+}
+.modale__boite:focus {
+  outline: none;
+}
+.modale__boite--large {
+  max-width: 720px;
+}
+.modale__texte {
+  margin-bottom: 14px;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.modale__actions {
+  display: flex;
+  gap: 10px;
+}
+.modale__secondaire {
+  flex: 1;
+  padding: 10px;
+  background: transparent;
+  border: 1px solid rgba(202, 161, 83, 0.5);
+  border-radius: 6px;
+  color: #e3c179;
+  font-family: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.modale__secondaire:hover {
+  background-color: rgba(202, 161, 83, 0.1);
 }

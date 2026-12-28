@@ -1,0 +1,8 @@
+FROM docker.io/hashicorp/vault:1.17.6
+
+RUN apk add --no-cache jq openssl
+
+COPY policies/ /policies/
+COPY setup/setup.sh /usr/local/bin/setup.sh
+
+ENTRYPOINT ["sh", "/usr/local/bin/setup.sh"]

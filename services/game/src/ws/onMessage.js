@@ -1,5 +1,7 @@
 const { handleTurn } = require('../game/handleTurn');
-const { getSession } = require('../game/sessionStore');
+const { getPlayer } = require('../game/sessionStore');
+const { toPlayerState, toEndState } = require('../game/views');
+const { saveNow, autosave, nextTurn, closeGame } = require('../game/saves');
 const {
   getGame,
   isMember,
@@ -12,19 +14,14 @@ const {
   canAct,
   setBusy,
   spendPa,
-  advanceTurn,
   toTurnState,
+  toPartyState,
   appendCombatLog,
 } = require('../game/gameRegistry');
-const { broadcast } = require('./rooms');
-
-const PA_COST = {
-  examine: 1,
-  picked_up: 1,
-  used: 1,
-  move: 1,
-  attack: 2,
-};
+const { broadcast, broadcastEach, eachSocket } = require('./rooms');
+const { watchAbsence } = require('./absence');
+const { limits } = require('../security/rateLimit');
+const { cleanText, MAX_ACTION } = require('../security/validate');
 
 function safeSend(ws, payload) {
   if (ws.readyState === 1) {
@@ -32,24 +29,26 @@ function safeSend(ws, payload) {
   }
 }
 
-function toPlayerState(gameId, userId) {
-  const stats = getSession(gameId, userId).playerStats || {};
-  return {
-    type: 'player_state',
-    hp: stats.hp,
-    maxHp: stats.max_hp,
-    location: stats.location,
-    inventory: (stats.inventory || []).map((item) =>
-      typeof item === 'string' ? item : item?.name || 'objet',
-    ),
-  };
+/** Renvoie à un joueur tout ce qu'il faut pour afficher la partie. */
+function sendFullState(ws, game, userId) {
+  safeSend(ws, toTurnState(game));
+  const shared = Array.isArray(game.combatLog) ? game.combatLog : [];
+  safeSend(ws, { type: 'history', messages: shared.length ? shared : getPlayer(game.gameId, userId).messagesHistory });
+  safeSend(ws, toPlayerState(game.gameId, userId));
+  safeSend(ws, toPartyState(game));
+  const end = toEndState(game);
+  if (end) safeSend(ws, end);
 }
 
-function paCostForResult(result) {
-  if (!result || result.type === 'clarification') return 0;
-  if (result.game_result && result.game_result.success === false) return 0;
-  const action = result.intent?.result?.action || result.game_result?.action;
-  return PA_COST[action] || 1;
+/** Après le chargement d'une sauvegarde : tout le monde repart du même état. */
+function broadcastFullState(game) {
+  broadcast(game.gameId, { type: 'game_loaded', gameId: game.gameId });
+  eachSocket(game.gameId, (ws) => {
+    const userId = String(ws.user.sub);
+    // Arrivé après la sauvegarde : il n'est plus dans cette partie.
+    if (isMember(game.gameId, userId)) sendFullState(ws, game, userId);
+    else ws.close(1008, 'Tu ne fais pas partie de cette sauvegarde.');
+  });
 }
 
 async function onMessage(ws, raw) {
@@ -61,9 +60,22 @@ async function onMessage(ws, raw) {
     return;
   }
 
-  const userId = String(ws.user?.sub || 'dev-user');
-  const gameId = ws.gameId || 'solo-dev';
-  const type = data.type;
+  // "null", un nombre ou un tableau sont du JSON valide : sans ce contrôle, lire
+  // data.type faisait tomber tout le service.
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    safeSend(ws, { type: 'error', text: 'Invalid message.' });
+    return;
+  }
+
+  const userId = String(ws.user.sub);
+  const { gameId } = ws;
+  const { type } = data;
+
+  const flow = limits.socket.take(userId);
+  if (!flow.ok) {
+    ws.close(1008, 'Too many messages.');
+    return;
+  }
 
   if (type === 'lobby_sync') {
     const game = getGame(gameId);
@@ -93,14 +105,7 @@ async function onMessage(ws, raw) {
       safeSend(ws, { type: 'error', text: 'Not a member of this game.' });
       return;
     }
-    safeSend(ws, toTurnState(game));
-    const session = getSession(gameId, userId);
-    const shared = Array.isArray(game.combatLog) ? game.combatLog : [];
-    safeSend(ws, {
-      type: 'history',
-      messages: shared.length ? shared : session.messagesHistory,
-    });
-    safeSend(ws, toPlayerState(gameId, userId));
+    sendFullState(ws, game, userId);
     return;
   }
 
@@ -115,7 +120,7 @@ async function onMessage(ws, raw) {
   }
 
   if (type === 'lobby_pick') {
-    const result = setLobbyPick(gameId, userId, data.personnageId, data.classe);
+    const result = setLobbyPick(gameId, userId, data.personnageId, data.points);
     if (!result.ok) {
       safeSend(ws, { type: 'error', text: result.error });
       return;
@@ -125,6 +130,10 @@ async function onMessage(ws, raw) {
   }
 
   if (type === 'lobby_chat') {
+    if (!limits.chat.take(userId).ok) {
+      safeSend(ws, { type: 'error', text: 'Doucement ! Attends quelques secondes avant d’écrire.' });
+      return;
+    }
     const result = addLobbyChat(gameId, userId, data.text);
     if (!result.ok) {
       safeSend(ws, { type: 'error', text: result.error });
@@ -150,11 +159,20 @@ async function onMessage(ws, raw) {
         broadcast(gameId, result.start.turn);
       }
     }
+    if (!result.already) autosave(gameId);
+    return;
+  }
+
+  if (type === 'save') {
+    if (!limits.save.take(userId).ok) {
+      safeSend(ws, { type: 'save_result', ok: false, error: 'Tu viens de sauvegarder. Attends un peu.' });
+      return;
+    }
+    safeSend(ws, { type: 'save_result', ...(await saveNow(gameId, userId, data.name)) });
     return;
   }
 
   if (type === 'end_turn') {
-    const gate = canAct(gameId, userId);
     const game = getGame(gameId);
     if (!game || !game.lobby?.started) {
       safeSend(ws, { type: 'error', text: 'Game has not started.' });
@@ -173,12 +191,13 @@ async function onMessage(ws, raw) {
       safeSend(ws, { type: 'error', text: 'A turn is already being resolved.' });
       return;
     }
-    const advanced = advanceTurn(gameId);
+    const advanced = nextTurn(gameId);
     if (!advanced.ok) {
       safeSend(ws, { type: 'error', text: advanced.error });
       return;
     }
     broadcast(gameId, advanced.state);
+    watchAbsence(gameId);
     return;
   }
 
@@ -196,14 +215,26 @@ async function onMessage(ws, raw) {
     return;
   }
 
-  const message = data.message.trim();
+  const message = cleanText(data.message, MAX_ACTION);
+  if (!message) {
+    safeSend(ws, { type: 'error', text: `Une action fait au plus ${MAX_ACTION} caractères.` });
+    return;
+  }
+
+  // Chaque action est un appel payant à l'IA, même quand elle ne coûte aucun PA.
+  const quota = limits.action.take(userId);
+  if (!quota.ok) {
+    safeSend(ws, { type: 'error', text: `Trop d'actions à la suite. Réessaie dans ${quota.retryAfter} s.` });
+    return;
+  }
+
   setBusy(gameId, true);
   broadcast(gameId, toTurnState(getGame(gameId)));
 
   try {
-    const result = await handleTurn(message, userId, gameId);
+    const result = await handleTurn(message, userId, gameId, { availablePa: gate.pa });
 
-    const cost = paCostForResult(result);
+    const cost = result.cost || 0;
     let turnState = toTurnState(getGame(gameId));
     if (cost > 0) {
       const spent = spendPa(gameId, userId, cost);
@@ -211,15 +242,18 @@ async function onMessage(ws, raw) {
         safeSend(ws, { type: 'error', text: spent.error });
       } else {
         turnState = spent.state;
-        if (spent.pa <= 0) {
-          const advanced = advanceTurn(gameId);
+        // Un héros qui tombe rend la main, sinon la table attendrait un mort.
+        if (!result.fin && (spent.pa <= 0 || getPlayer(gameId, userId).mort)) {
+          const advanced = nextTurn(gameId);
           if (advanced.ok) turnState = advanced.state;
         }
       }
     }
 
+    // L'intention reste au serveur : elle peut citer ce que le joueur ne doit pas voir.
+    const { intention, ...shown } = result;
     broadcast(gameId, {
-      ...result,
+      ...shown,
       userId,
       username: ws.user?.username || userId,
       message,
@@ -245,14 +279,25 @@ async function onMessage(ws, raw) {
     }
     appendCombatLog(gameId, log);
     broadcast(gameId, turnState);
+    if (result.fin) {
+      await closeGame(gameId);
+      broadcast(gameId, toEndState(getGame(gameId)));
+    }
   } catch (err) {
-    safeSend(ws, { type: 'error', text: err.message || 'Turn failed.' });
+    // Le détail reste dans les journaux : il contient des adresses internes.
+    console.error('turn failed', gameId, err.message);
+    safeSend(ws, { type: 'error', text: 'Le maître du jeu ne répond pas. Réessaie dans un instant.' });
   } finally {
     setBusy(gameId, false);
     const game = getGame(gameId);
-    if (game) broadcast(gameId, toTurnState(game));
-    safeSend(ws, toPlayerState(gameId, userId));
+    if (game) {
+      broadcast(gameId, toTurnState(game));
+      broadcast(gameId, toPartyState(game));
+    }
+    // Toute la table : un objet ramassé disparaît aussi du décor des autres.
+    broadcastEach(gameId, (id) => toPlayerState(gameId, id));
+    watchAbsence(gameId);
   }
 }
 
-module.exports = { onMessage };
+module.exports = { onMessage, broadcastFullState };

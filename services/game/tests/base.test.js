@@ -1,0 +1,260 @@
+// Sauvegardes, profils, amis, messages : le vrai serveur sur une vraie base PostgreSQL.
+// Ignoré si PGHOST n'est pas défini.   PGHOST=... PGPASSWORD=... npm test
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const http = require('node:http');
+const net = require('node:net');
+const jwt = require('jsonwebtoken');
+const WebSocket = require('ws');
+
+const skip = !process.env.PGHOST;
+process.env.PRESENCE_MS = '100';
+delete process.env.SKIP_JWT;
+delete process.env.VAULT_ROLE_ID;
+const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', {
+  modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+});
+process.env.JWT_PUBLIC_KEY = publicKey;
+require('./stubs').stub('ia/client.js', { interpret: async () => ({ intention: null }), narrate: async () => ({}) });
+
+let port;
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+// Identifiants propres à chaque passage : la base peut servir plusieurs fois.
+const run = Date.now().toString(36);
+const [ana, bob, cleo, dan] = ['ana', 'bob', 'cleo', 'dan'].map((n) => `${n}${run}`);
+const cookie = (id) => `access_token=${jwt.sign({ type: 'access', username: id }, privateKey, { algorithm: 'RS256', issuer: 'auth', audience: 'rpg', subject: id, expiresIn: 600 })}`;
+async function call(id, method, url, body) {
+  const res = await fetch(`http://127.0.0.1:${port}${url}`, { method, headers: { 'Content-Type': 'application/json', Cookie: cookie(id) }, body: body && JSON.stringify(body) });
+  return { status: res.status, body: await res.json() };
+}
+function connect(id, query) {
+  return new Promise((resolve) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/?${query}`, { headers: { Cookie: cookie(id) } });
+    const link = { ws, got: [], send: (o) => ws.send(JSON.stringify(o)), last: (type) => link.got.filter((m) => m.type === type).at(-1) };
+    link.closed = new Promise((r) => ws.on('close', r));
+    ws.on('message', (m) => link.got.push(JSON.parse(String(m))));
+    ws.on('open', async () => { await pause(120); resolve(link); });
+  });
+}
+const social = (id) => connect(id, 'canal=social');
+const befriend = async (a, b) => {
+  assert.equal((await call(a, 'POST', '/friends', { userId: b })).status, 200);
+  assert.equal((await call(b, 'POST', `/friends/${a}/accept`, {})).status, 200);
+};
+
+test.before(async () => {
+  if (skip) return;
+  const ready = new Promise((resolve) => {
+    const { listen } = net.Server.prototype;
+    http.Server.prototype.listen = function local(_port, done) {
+      return listen.call(this, 0, '127.0.0.1', () => { port = this.address().port; this.unref(); done?.(); resolve(); });
+    };
+  });
+  require('../src/index');
+  await ready;
+  for (const id of [ana, bob, cleo, dan]) await call(id, 'GET', '/me');
+});
+test.after(() => { if (!skip) setTimeout(() => process.exit(), 50).unref(); });
+
+async function solo(id, extra = {}) {
+  const { status, body } = await call(id, 'POST', '/solo', { personnageId: 'sire-arthur', points: { force: 3, agilite: 2 }, ...extra });
+  assert.equal(status, 201, JSON.stringify(body));
+  return body.gameId;
+}
+
+test('solo : la partie démarre aussitôt et se sauvegarde', { skip }, async () => {
+  assert.equal((await call(ana, 'POST', '/solo', { personnageId: 'inconnu' })).status, 400);
+  assert.equal((await call(ana, 'POST', '/solo', { personnageId: 'morvan', points: { force: 9 } })).status, 400);
+  const gameId = await solo(ana);
+  const game = await connect(ana, `gameId=${gameId}`);
+  game.send({ type: 'turn_sync' });
+  await pause(100);
+  assert.equal(game.last('turn_state').currentTurnUserId, ana);
+  assert.equal(game.last('player_state').fiche.nom, 'Sire Arthur');
+  assert.equal(game.last('player_state').fiche.stats.force, 9);
+
+  game.send({ type: 'action', message: 'je vais au château' });
+  await pause(200);
+  game.send({ type: 'save', name: 'Devant la herse' });
+  await pause(200);
+  assert.equal(game.last('save_result').ok, true);
+  game.send({ type: 'action', message: 'je vais à la place' });
+  await pause(200);
+  assert.equal(game.last('player_state').location, 'place-village');
+
+  const { body } = await call(ana, 'GET', '/saves');
+  assert.deepEqual(body.sauvegardes.map((s) => s.type).sort(), ['auto', 'manuelle']);
+  const manual = body.sauvegardes.find((s) => s.type === 'manuelle');
+  assert.equal(manual.resume.lieu, 'Château de Lancélion');
+  assert.equal(manual.resume.personnage, 'Sire Arthur');
+  assert.equal(manual.state, undefined, 'la liste ne transporte pas le contenu');
+
+  // Personne d'autre ne la voit, ne la charge, ne la renomme, ne l'efface.
+  assert.equal((await call(bob, 'GET', '/saves')).body.sauvegardes.length, 0);
+  for (const [action, data] of [['load', {}], ['rename', { nom: 'volée' }], ['delete', {}]]) {
+    assert.equal((await call(bob, 'POST', `/saves/${manual.id}/${action}`, data)).status, 404, action);
+  }
+  assert.equal((await call(ana, 'POST', '/saves/pas-un-uuid/load', {})).status, 404);
+
+  assert.equal((await call(ana, 'POST', `/saves/${manual.id}/load`, {})).status, 200);
+  await pause(100);
+  assert.equal(game.last('player_state').location, 'chateau', 'la fenêtre ouverte revient au même point');
+  assert.equal((await call(ana, 'POST', `/saves/${manual.id}/rename`, { nom: 'La herse' })).body.nom, 'La herse');
+  assert.equal((await call(ana, 'POST', `/saves/${manual.id}/delete`, {})).status, 200);
+  assert.equal((await call(ana, 'POST', `/saves/${manual.id}/load`, {})).status, 404);
+  game.ws.close();
+});
+
+test('amis : demande, acceptation, présence en direct', { skip }, async () => {
+  const [a, b] = [await social(ana), await social(bob)];
+  assert.ok((await call(ana, 'GET', `/players?q=${bob.slice(0, 5)}`)).body.joueurs.some((j) => j.id === bob));
+  assert.equal((await call(ana, 'GET', '/players?q=%25%25')).body.joueurs.length, 0, 'un joker ne liste pas les comptes');
+  assert.equal((await call(ana, 'POST', '/friends', { userId: ana })).status, 400);
+  assert.equal((await call(ana, 'POST', '/friends', { userId: bob })).body.statut, 'demande');
+  await pause(60);
+  assert.equal(b.last('social_state').recues[0].id, ana);
+  assert.equal((await call(ana, 'POST', `/friends/${bob}/accept`, {})).status, 404, 'on n’accepte pas sa propre demande');
+  assert.equal((await call(ana, 'GET', `/players/${bob}/profile`)).status, 404, 'profil réservé aux amis');
+  assert.equal((await call(bob, 'POST', `/friends/${ana}/accept`, {})).status, 200);
+  await pause(60);
+  assert.equal(a.last('social_state').amis[0].statut, 'en-ligne');
+  const profil = (await call(ana, 'GET', `/players/${bob}/profile`)).body;
+  assert.equal(profil.id, bob);
+  assert.ok(profil.stats.niveau >= 1 && Array.isArray(profil.historique));
+
+  const gameId = await solo(bob);
+  const game = await connect(bob, `gameId=${gameId}`);
+  await pause(60);
+  assert.equal(a.last('presence').statut, 'en-partie');
+  game.ws.close();
+  b.ws.close();
+  await pause(300);
+  assert.equal(a.last('presence').statut, 'hors-ligne');
+  a.ws.close();
+});
+
+test('messages : entre amis seulement, historique gardé, lecture réservée aux membres', { skip }, async () => {
+  const [a, b, d] = [await social(ana), await social(bob), await social(dan)];
+  const evil = '<img src=x onerror=alert(1)>';
+  a.send({ type: 'chat_send', to: bob, text: evil, ref: 'r1' });
+  await pause(150);
+  assert.equal(b.last('message').message.texte, evil, 'transmis tel quel, échappé à l’affichage');
+  const id = a.last('chat_sent').conversationId;
+  assert.equal(b.last('message').conversation.nonLus, 1);
+  b.send({ type: 'chat_read', conversationId: id, lastId: b.last('message').message.id });
+  await pause(60);
+  assert.equal((await call(bob, 'GET', '/social')).body.conversations[0].nonLus, 0);
+  assert.equal((await call(bob, 'GET', `/conversations/${id}/messages`)).body.messages.length, 1);
+
+  assert.deepEqual((await call(dan, 'GET', `/conversations/${id}/messages`)).body.messages, [], 'un étranger ne lit rien');
+  d.send({ type: 'chat_send', conversationId: id, text: 'coucou' });
+  await pause(80);
+  assert.equal(d.last('chat_sent').ok, false);
+  d.send({ type: 'chat_send', to: ana, text: 'coucou' });
+  await pause(80);
+  assert.equal(d.last('chat_sent').ok, false, 'pas ami, pas de message');
+  for (const bad of ['', 'x'.repeat(501), null, { a: 1 }]) {
+    a.send({ type: 'chat_send', to: bob, text: bad });
+    await pause(40);
+    assert.equal(a.last('chat_sent').ok, false);
+  }
+  for (const link of [a, b, d]) link.ws.close();
+});
+
+test('groupe : seuls les amis y entrent, un bloqué n’est plus entendu', { skip }, async () => {
+  await befriend(ana, cleo);
+  const { body } = await call(ana, 'POST', '/conversations', { titre: 'La Garde', membres: [bob, cleo, dan] });
+  assert.equal(body.conversation.membres.length, 3, 'Dan n’est pas un ami : il n’est pas ajouté');
+  const { id } = body.conversation;
+  const [a, b, c] = [await social(ana), await social(bob), await social(cleo)];
+  c.send({ type: 'chat_send', conversationId: id, text: 'présente' });
+  await pause(120);
+  assert.ok(a.last('message') && b.last('message'));
+
+  assert.equal((await call(bob, 'POST', `/friends/${cleo}/block`, {})).status, 200);
+  c.send({ type: 'chat_send', conversationId: id, text: 'tu m’entends ?' });
+  await pause(120);
+  assert.equal(a.last('message').message.texte, 'tu m’entends ?');
+  assert.equal(b.last('message').message.texte, 'présente');
+  assert.equal((await call(bob, 'GET', `/conversations/${id}/messages`)).body.messages.length, 0);
+  assert.equal((await call(cleo, 'POST', '/friends', { userId: bob })).status, 404, 'le blocage reste discret');
+  assert.ok(!(await call(cleo, 'GET', `/players?q=${bob}`)).body.joueurs.length);
+  assert.equal((await call(bob, 'POST', `/conversations/${id}/leave`, {})).status, 200);
+  assert.equal((await call(bob, 'GET', '/social')).body.conversations.some((x) => x.id === id), false);
+  for (const link of [a, b, c]) link.ws.close();
+});
+
+test('invitation : un ami entre sans mot de passe, les autres non', { skip }, async () => {
+  const { body: game } = await call(ana, 'POST', '/games', { mode: 'cooperatif', maxPlayers: 2, visibilite: 'prive', password: 'sésame' });
+  assert.equal((await call(ana, 'POST', '/invitations', { gameId: game.gameId, userId: dan })).status, 403);
+  assert.equal((await call(dan, 'POST', '/invitations', { gameId: game.gameId, userId: ana })).status, 404);
+  const b = await social(bob);
+  assert.equal((await call(ana, 'POST', '/invitations', { gameId: game.gameId, userId: bob })).body.enLigne, true);
+  await pause(60);
+  assert.equal(b.last('social_state').invitations[0].gameId, game.gameId);
+  assert.equal((await call(dan, 'POST', `/invitations/${game.gameId}/accept`, {})).status, 404);
+  assert.equal((await call(bob, 'POST', `/invitations/${game.gameId}/accept`, {})).status, 200);
+  assert.equal((await call(bob, 'POST', `/invitations/${game.gameId}/accept`, {})).status, 404, 'une invitation sert une fois');
+  assert.equal((await call(ana, 'POST', '/invitations', { gameId: game.gameId, userId: cleo })).status, 400, 'la table est pleine');
+  b.ws.close();
+});
+
+test('équipe : seul l’hôte sauvegarde, et la reprise ramène toute la table', { skip }, async () => {
+  const { body: game } = await call(ana, 'POST', '/games', { mode: 'cooperatif', maxPlayers: 3 });
+  await call(bob, 'POST', `/games/${game.gameId}/join`, {});
+  const [a, b] = [await connect(ana, `gameId=${game.gameId}`), await connect(bob, `gameId=${game.gameId}`)];
+  for (const link of [a, b]) link.send({ type: 'lobby_ready', ready: true });
+  await pause(80);
+  a.send({ type: 'lobby_start' });
+  await pause(120);
+  b.send({ type: 'save', name: 'à moi' });
+  await pause(80);
+  assert.equal(b.last('save_result').ok, false);
+  a.send({ type: 'save' });
+  await pause(120);
+  const { save } = a.last('save_result');
+  assert.equal(save.nom, 'Place de Lancélion, tour 1');
+  assert.equal(save.resume.joueurs.length, 2);
+
+  // Un troisième arrive après la sauvegarde : il reçoit un personnage, puis la reprise l'écarte.
+  await call(cleo, 'POST', `/games/${game.gameId}/join`, {});
+  const c = await connect(cleo, `gameId=${game.gameId}`);
+  c.send({ type: 'turn_sync' });
+  await pause(80);
+  assert.ok(c.last('player_state').fiche.personnageId);
+  a.send({ type: 'action', message: 'je vais à la forge' });
+  await pause(200);
+  const s = await social(bob);
+  assert.equal((await call(ana, 'POST', `/saves/${save.id}/load`, {})).status, 200);
+  assert.equal(await c.closed, 1008);
+  await pause(80);
+  assert.equal(a.last('player_state').location, 'place-village');
+  assert.ok(b.got.some((m) => m.type === 'game_loaded'));
+  assert.equal(s.last('game_resumed').gameId, game.gameId);
+  for (const link of [a, b, s]) link.ws.close();
+});
+
+test('fin de partie : inscrite une seule fois au profil', { skip }, async () => {
+  const gameId = await solo(dan);
+  const store = require('../src/game/sessionStore');
+  store.getPlayer(gameId, dan).playerStats.inventory.push(store.toItem('langue-dragon'));
+  const game = await connect(dan, `gameId=${gameId}`);
+  game.send({ type: 'save', name: 'avant la fin' });
+  await pause(120);
+  const { save } = game.last('save_result');
+  for (let n = 0; n < 2; n += 1) {
+    game.send({ type: 'action', message: 'je vais au château' });
+    await pause(200);
+    game.send({ type: 'action', message: 'je donne la langue au roi' });
+    await pause(400);
+    assert.equal(game.last('game_end').resultat, 'victoire');
+    const { body } = await call(dan, 'GET', '/me');
+    assert.deepEqual([body.stats.parties, body.stats.victoires, body.stats.xp, body.stats.niveau], [1, 1, 500, 2]);
+    assert.equal(body.historique[0].personnage, 'Sire Arthur');
+    assert.equal((await call(dan, 'POST', `/saves/${save.id}/load`, {})).status, 200);
+  }
+  assert.equal((await call(dan, 'POST', '/me/avatar', { avatar: 'dragon' })).status, 200);
+  assert.equal((await call(dan, 'POST', '/me/avatar', { avatar: '../../x' })).status, 400);
+  game.ws.close();
+});
