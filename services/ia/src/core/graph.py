@@ -1,13 +1,12 @@
 import json
 
-import src.core.config  # noqa: F401 — charge le .env avant les agents
+import src.core.config
 
 from langgraph.graph import END, StateGraph
 from langgraph.prebuilt import ToolNode
 
 from src.agents.narrator import call_narrator
 from src.agents.referee import call_referee
-from src.agents.weaver import call_weaver
 from src.core.state import State
 from src.tools import ALL_TOOLS
 
@@ -18,19 +17,7 @@ def route_referee(state: State) -> str:
     last_message = state["messages"][-1]
     if getattr(last_message, "tool_calls", None):
         return "tools"
-    return "narrator"
-
-def route_weaver(state: State) -> str:
-    last_message = state["messages"][-1]
-    if getattr(last_message, "tool_calls", None):
-        return "tools"
     return END
-
-def route_tools(state: State) -> str:
-    last_tool_name = state.get("last_tool", {}).get("tool_name")
-    if last_tool_name == "record_world_event":
-        return END
-    return "narrator"
 
 def _parse_tool_content(content) -> dict | str | None:
     if content is None:
@@ -64,6 +51,10 @@ async def execute_tools(state: State) -> dict:
             "error": parsed_result.get("error") if isinstance(parsed_result, dict) else None,
         }
 
+        updates: dict = {**result, "last_tool": last_tool}
+
+        return updates
+
     return {**result, "last_tool": last_tool}
 
 
@@ -71,8 +62,6 @@ workflow = StateGraph(State)
 
 workflow.add_node("referee", call_referee)
 workflow.add_node("tools", execute_tools)
-workflow.add_node("narrator", call_narrator)
-workflow.add_node("weaver", call_weaver)
 
 workflow.set_entry_point("referee")
 
@@ -81,27 +70,17 @@ workflow.add_conditional_edges(
     route_referee,
     {
         "tools": "tools",
-        "narrator": "narrator",
-    }
+        END: END,
+    },
 )
 
-workflow.add_conditional_edges(
-    "tools",
-    route_tools,
-    {
-        "narrator": "narrator",
-        END: END
-    }
-)
+workflow.add_edge("tools", END)
 
-workflow.add_edge("narrator", "weaver")
-workflow.add_conditional_edges(
-    "weaver",
-    route_weaver,
-    {
-        "tools": "tools",
-        END: END
-    }
-)
+narrate_workflow = StateGraph(State)
+narrate_workflow.add_node("narrator", call_narrator)
+narrate_workflow.set_entry_point("narrator")
+narrate_workflow.add_edge("narrator", END)
 
-game_graph = workflow.compile()
+narrate_graph = narrate_workflow.compile()
+
+interpret_graph = workflow.compile()
