@@ -1,0 +1,13 @@
+{
+  "name": "Balerion",
+  "description": "L'ancien compagnon ailé du Roi Aegon, devenu fou de rage en sentant son cavalier vieillir. Ses écailles d'ébène font plier l'acier ordinaire ; seules Excalibur ou le Venin d'Ombre en viennent à bout.",
+  "stats": { "hp": 160, "attack": 34, "defense": 14 },
+  "behavior": "passif_sauf_provoque",
+  "loot": ["langue-dragon"],
+  "place": [
+    { "place": "antre-dragon", "sous_zone": "La Fosse aux Cendres", "probability": 1 }
+  ],
+  "quest": "",
+  "npc": "roi",
+  "asset": ""
+}

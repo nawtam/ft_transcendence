@@ -1,0 +1,14 @@
+{
+  "name": "Excalibur",
+  "description": "La lame sacrée confiée par la Dame du Lac à qui résout son énigme. Son tranchant, pur comme l'eau, perce les écailles de Balerion.",
+  "type": "arme",
+  "rarity": "legendaire",
+  "effects": { "attaque": 12, "perce_ecailles": 1 },
+  "usable": true,
+  "stackable": false,
+  "quest": "voeu-dame-du-lac",
+  "npc": "dame-du-lac",
+  "monster": "",
+  "place": { "place": "lac", "sous_zone": "" },
+  "asset": ""
+}
