@@ -13,3 +13,6 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 dist/
+
+# Fichiers temporaires de vim : ils recopient le .env.
+*.swp
