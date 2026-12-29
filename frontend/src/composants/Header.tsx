@@ -10,28 +10,15 @@ import NotificationLigne from './NotificationLigne';
 import '../css/Header.css';
 
 export default function Header() {
-  const { joueur, pret } = useJoueur();
+  const { joueur } = useJoueur();
 
   return (
     <header className="header">
       <Link to="/" className="site-name">
         Transcendence
       </Link>
-      {joueur ? <NavigationConnectee joueur={joueur} /> : pret && <NavigationVisiteur />}
+      {joueur && <NavigationConnectee joueur={joueur} />}
     </header>
-  );
-}
-
-function NavigationVisiteur() {
-  const { pathname } = useLocation();
-  return (
-    <div className="header__visiteur">
-      {pathname !== '/connexion' && (
-        <Link to="/connexion" className="bouton bouton--plein">
-          Connexion
-        </Link>
-      )}
-    </div>
   );
 }
 

@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Key } from 'lucide-react';
-import multiImage from '../assets/home/multi.jpg';
 import CompanionsSidebar from '../composants/CompanionsSidebar';
 import ModaleRejoindrePartie from '../composants/ModaleRejoindrePartie';
 import { UniverseCard } from '../composants/UniversCard';
+import { Figurine, SceneTheatre } from '../composants/jeu/Dessins';
 import { useJoueur } from '../context/JoueurContext';
 import type { Joueur } from '../context/JoueurContext';
 import { universeList } from '../context/multi/universe';
 import { useTitrePage } from '../utils/useTitrePage';
+import '../css/multi/game.css';
 import '../css/Home.css';
 
 function Home() {
@@ -50,28 +51,41 @@ function AccueilJoueur({ joueur }: { joueur: Joueur }) {
   );
 }
 
+const HEROS = [
+  { nom: 'Sire Arthur', classe: 'Chevalier' },
+  { nom: 'Dame Yseult', classe: 'Voleuse' },
+  { nom: 'Morvan', classe: 'Mage' },
+  { nom: 'Brianne', classe: 'Prêtresse' },
+];
+
+// Visiteur : une seule chose à faire ici, se connecter ou créer un compte.
 function AccueilVisiteur() {
+  const heros = (liste: typeof HEROS) =>
+    liste.map((h) => <Figurine key={h.nom} genre="heros" modele={h.classe} nom={h.nom} />);
+
   return (
     <main className="accueil-visiteur">
-      <section className="hero">
-        <div className="hero__texte">
-          <h1 className="hero__titre">Choisis ton destin</h1>
-          <p className="hero__description">
-            Réunis tes compagnons autour d'une table en ligne. Une intelligence artificielle tient le
-            rôle du maître du jeu : tu décris ce que fait ton personnage, elle raconte la suite.
-          </p>
-          <div className="hero__actions">
-            <Link to="/registration" className="bouton bouton--plein">
-              Créer un compte
-            </Link>
-            <Link to="/connexion" className="bouton">
-              J'ai déjà un compte
-            </Link>
+      <h1 className="accueil-visiteur__titre">Choisis ton destin</h1>
+      <p className="accueil-visiteur__texte">
+        Joue avec tes amis à une jeu de rôle en ligne.
+      </p>
+      <div className="accueil-visiteur__actions">
+        <Link to="/registration" className="bouton bouton--plein">
+          Créer un compte
+        </Link>
+        <Link to="/connexion" className="bouton">
+          Se connecter
+        </Link>
+      </div>
+      <div className="accueil-visiteur__scene">
+        <SceneTheatre lieuId="antre-dragon" lieuNom="L’antre du dragon">
+          <div className="theatre__groupe">{heros(HEROS.slice(0, 2))}</div>
+          <div className="theatre__groupe">{heros(HEROS.slice(2))}</div>
+          <div className="theatre__groupe">
+            <Figurine genre="monstre" modele="dragon" nom="Balerion" />
           </div>
-        </div>
-        <img className="hero__image" src={multiImage} alt="Une bande de chats prête à partir à l'aventure" />
-      </section>
-      <GrilleUnivers />
+        </SceneTheatre>
+      </div>
     </main>
   );
 }

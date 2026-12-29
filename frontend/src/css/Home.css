@@ -33,54 +33,53 @@
 
 /* ===================== Accueil du visiteur ===================== */
 .accueil-visiteur {
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 3.5rem 1.5rem 4rem;
-}
-
-.hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
-  gap: 4rem;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  margin-bottom: 4rem;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 2.75rem 1.5rem 3rem;
+  text-align: center;
 }
 
-.hero__titre {
+.accueil-visiteur__titre {
   font-family: var(--font-display);
-  font-size: 4rem;
+  font-size: 3.6rem;
   font-weight: 600;
   line-height: 1.1;
   color: var(--color-gold);
+  text-wrap: balance;
 }
 
-.hero__description {
-  max-width: 34rem;
-  margin: 1.5rem 0 2.25rem;
-  color: var(--color-text);
-  font-size: 1.35rem;
-  line-height: 1.55;
+.accueil-visiteur__texte {
+  max-width: 36rem;
+  margin: 1rem 0 1.75rem;
+  font-size: 1.25rem;
+  line-height: 1.5;
+  text-wrap: balance;
 }
 
-.hero__actions {
+.accueil-visiteur__actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 0.9rem;
 }
 
-.hero__actions .bouton {
+.accueil-visiteur__actions .bouton {
+  min-width: 210px;
   min-height: 48px;
-  padding: 0.6rem 1.5rem;
   font-size: 1rem;
 }
 
-.hero__image {
-  display: block;
+/* La scène vient de la page de jeu : on lui redonne ses couleurs. */
+.accueil-visiteur__scene {
+  --papier: #efe4cc;
+  --rayon: 10px;
+  display: grid;
   width: 100%;
-  aspect-ratio: 1;
-  object-fit: cover;
-  border: 1px solid var(--color-gold-dark);
-  border-radius: 8px;
+  height: clamp(300px, 46vh, 440px);
+  margin-top: 2.25rem;
 }
 
 @media (max-width: 1100px) {
@@ -107,31 +106,29 @@
   }
 
   .accueil-visiteur {
-    padding: 2rem 1rem 3rem;
+    padding: 2rem 1rem;
   }
 
-  .hero {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2rem;
-    margin-bottom: 3rem;
+  .accueil-visiteur__titre {
+    font-size: 2.4rem;
   }
 
-  .hero__titre {
-    font-size: 2.6rem;
+  .accueil-visiteur__texte {
+    font-size: 1.1rem;
   }
 
-  .hero__description {
-    margin: 1rem 0 1.5rem;
-    font-size: 1.15rem;
-  }
-
-  .hero__image {
-    aspect-ratio: 4 / 3;
+  .accueil-visiteur__scene {
+    height: 280px;
   }
 }
 
 @media (max-width: 520px) {
   .univers-a-venir {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .accueil-visiteur__actions {
+    align-self: stretch;
+    flex-direction: column;
   }
 }

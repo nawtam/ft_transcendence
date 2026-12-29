@@ -31,8 +31,7 @@
   text-decoration: none;
 }
 
-.header-right,
-.header__visiteur {
+.header-right {
   display: flex;
   align-items: center;
   gap: 14px;
