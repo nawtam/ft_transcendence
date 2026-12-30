@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, ChevronDown, Globe, LogOut, Mail, Settings, Trophy, UserRound, Users } from 'lucide-react';
+import { Bell, ChevronDown, Globe, LogOut, Mail, Save, Settings, Trophy, UserRound, Users } from 'lucide-react';
 import { useJoueur } from '../context/JoueurContext';
 import type { Joueur } from '../context/JoueurContext';
 import { useSocial } from '../context/SocialContext';
@@ -25,9 +25,7 @@ export default function Header() {
 }
 
 function NavigationConnectee({ joueur }: { joueur: Joueur }) {
-  const { demandes, messagesNonLus } = useSocial();
   const { pathname } = useLocation();
-  const demandesRecues = demandes.filter((d) => d.sens === 'recue').length;
 
   return (
     <>
@@ -35,14 +33,11 @@ function NavigationConnectee({ joueur }: { joueur: Joueur }) {
         <LienNavigation to="/" icone={<Globe />} actif={pathname === '/' || pathname.startsWith('/univers')}>
           Univers
         </LienNavigation>
-        <LienNavigation to="/amis" icone={<Users />} compte={demandesRecues}>
-          Amis
-        </LienNavigation>
-        <LienNavigation to="/messages" icone={<Mail />} compte={messagesNonLus}>
-          Messages
-        </LienNavigation>
         <LienNavigation to="/classement" icone={<Trophy />}>
           Classement
+        </LienNavigation>
+        <LienNavigation to="/sauvegardes" icone={<Save />}>
+          Sauvegardes
         </LienNavigation>
       </nav>
       <div className="header-right">
@@ -56,12 +51,11 @@ function NavigationConnectee({ joueur }: { joueur: Joueur }) {
 interface LienNavigationProps {
   to: string;
   icone: ReactNode;
-  compte?: number;
   actif?: boolean;
   children: string;
 }
 
-function LienNavigation({ to, icone, compte = 0, actif, children }: LienNavigationProps) {
+function LienNavigation({ to, icone, actif, children }: LienNavigationProps) {
   return (
     <NavLink
       to={to}
@@ -70,10 +64,7 @@ function LienNavigation({ to, icone, compte = 0, actif, children }: LienNavigati
         `navigation__lien ${(actif ?? isActive) ? 'navigation__lien--actif' : ''}`
       }
     >
-      <span className="navigation__icone">
-        {icone}
-        {compte > 0 && <span className="compteur">{compte}</span>}
-      </span>
+      <span className="navigation__icone">{icone}</span>
       {children}
     </NavLink>
   );
@@ -158,6 +149,8 @@ function MenuJoueur({ joueur }: { joueur: Joueur }) {
   const ref = useRef<HTMLDivElement>(null);
   const [ouvert, setOuvert] = useMenu(ref);
   const { deconnecter } = useJoueur();
+  const { demandes, messagesNonLus } = useSocial();
+  const demandesRecues = demandes.filter((d) => d.sens === 'recue').length;
   const navigate = useNavigate();
 
   const quitter = async () => {
@@ -187,6 +180,16 @@ function MenuJoueur({ joueur }: { joueur: Joueur }) {
           <Link to="/profil" className="dropdown-item" onClick={() => setOuvert(false)}>
             <UserRound size={16} />
             Mon profil
+          </Link>
+          <Link to="/amis" className="dropdown-item" onClick={() => setOuvert(false)}>
+            <Users size={16} />
+            Amis
+            {demandesRecues > 0 && <span className="compteur">{demandesRecues}</span>}
+          </Link>
+          <Link to="/messages" className="dropdown-item" onClick={() => setOuvert(false)}>
+            <Mail size={16} />
+            Messages
+            {messagesNonLus > 0 && <span className="compteur">{messagesNonLus}</span>}
           </Link>
           <Link to="/parametres" className="dropdown-item" onClick={() => setOuvert(false)}>
             <Settings size={16} />
