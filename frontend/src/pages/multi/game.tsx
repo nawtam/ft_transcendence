@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { DoorOpen } from 'lucide-react';
 import { Figurine, Illustration, SceneTheatre } from '../../composants/jeu/Dessins';
+import BullePause from '../../composants/jeu/BullePause';
 import {
   EcranFin,
   FenetreObjet,
@@ -63,6 +64,8 @@ export default function Game() {
   const [personnages, setPersonnages] = useState<Personnage[]>([]);
   const [titre, setTitre] = useState<string>();
   const [fenetre, setFenetre] = useState<Fenetre | null>(null);
+  // Compte les fois où le joueur rappelle la bulle de pause depuis le bandeau.
+  const [rappelPause, setRappelPause] = useState(0);
   const [sauvegarde, setSauvegarde] = useState<{ ok: boolean; error?: string } | null>(null);
   const lienRef = useRef<LienPartie | null>(null);
 
@@ -167,8 +170,19 @@ export default function Game() {
   const mesPa = monId && turn ? (turn.paByUser[monId] ?? 0) : 0;
   const paActif = idActif && turn ? (turn.paByUser[idActif] ?? 0) : 0;
   const mort = Boolean(etat?.fiche?.mort);
-  const peutAgir = monTour && !turn?.busy && mesPa > 0 && statut === 'connecte' && !fin && !mort;
-  const nomDe = (id: string) => equipe.find((c) => c.id === id)?.personnage ?? 'un aventurier';
+  const pause = fin ? null : (turn?.pause ?? null);
+  const peutAgir = monTour && !turn?.busy && mesPa > 0 && statut === 'connecte' && !fin && !mort && !pause;
+  const nomSauvegarde = `${etat?.fiche?.nom ?? titre ?? 'Partie'}, ${etat?.scene?.name ?? 'en chemin'}`;
+  // Un joueur parti n'est plus dans l'équipe : son pseudo le remplace dans le récit.
+  const nomDe = (id: string, sinon = 'un aventurier') => equipe.find((c) => c.id === id)?.personnage ?? sinon;
+
+  const enPause = Boolean(pause);
+  useEffect(() => {
+    if (!enPause) return;
+    // La bulle prend la main, et une sauvegarde d'avant la pause ne compte pas.
+    setFenetre(null);
+    setSauvegarde(null);
+  }, [enPause]);
 
   const envoyerAction = (texte: string) => {
     if (!peutAgir) return;
@@ -187,7 +201,7 @@ export default function Game() {
   };
 
   const finirTour = () => {
-    if (monTour && !turn?.busy) lienRef.current?.envoyer({ type: 'end_turn' });
+    if (monTour && !turn?.busy && !pause) lienRef.current?.envoyer({ type: 'end_turn' });
   };
 
   const sauvegarder = (nom: string) => {
@@ -223,17 +237,19 @@ export default function Game() {
   // Avant la première action, le récit s'ouvre sur la description du lieu.
   const recit: LobbyMessage[] =
     messages.length || !scene?.description
-      ? messages.map((m) => (m.auteurId ? { ...m, auteur: m.auteurId === monId ? 'Vous' : nomDe(m.auteurId) } : m))
+      ? messages.map((m) => (m.auteurId ? { ...m, auteur: m.auteurId === monId ? 'Vous' : nomDe(m.auteurId, m.auteur) } : m))
       : [{ id: 'ouverture', auteur: 'MJ', texte: scene.description }];
   const placeholder = fin
     ? 'L’histoire est terminée.'
-    : mort
-      ? 'Votre héros est tombé. Ses compagnons continuent.'
-      : peutAgir
-        ? 'Décrire une action, ou poser une question…'
-        : turn?.busy
-          ? 'Le maître du jeu réfléchit…'
-          : 'En attente de votre tour…';
+    : pause
+      ? 'En pause : il faut être au moins deux pour continuer.'
+      : mort
+        ? 'Votre héros est tombé. Ses compagnons continuent.'
+        : peutAgir
+          ? 'Décrire une action, ou poser une question…'
+          : turn?.busy
+            ? 'Le maître du jeu réfléchit…'
+            : 'En attente de votre tour…';
   const compagnon = fenetre?.type === 'compagnon' ? equipe.find((c) => c.id === fenetre.id) : undefined;
 
   return (
@@ -267,7 +283,7 @@ export default function Game() {
           type="button"
           className="bandeau-tour__fin"
           onClick={finirTour}
-          disabled={!monTour || Boolean(turn?.busy) || Boolean(fin)}
+          disabled={!monTour || Boolean(turn?.busy) || Boolean(fin) || Boolean(pause)}
         >
           Finir mon tour
         </button>
@@ -281,6 +297,7 @@ export default function Game() {
           <button
             type="button"
             onClick={() => {
+              if (pause) return setRappelPause((n) => n + 1);
               setSauvegarde(null);
               setFenetre({ type: 'sauver' });
             }}
@@ -288,7 +305,11 @@ export default function Game() {
           >
             Sauvegarder
           </button>
-          <button type="button" className="bandeau-tour__quitter" onClick={() => setFenetre({ type: 'quitter' })}>
+          <button
+            type="button"
+            className="bandeau-tour__quitter"
+            onClick={() => (pause ? setRappelPause((n) => n + 1) : setFenetre({ type: 'quitter' }))}
+          >
             <DoorOpen size={17} aria-hidden="true" />
             Quitter
           </button>
@@ -462,13 +483,23 @@ export default function Game() {
       )}
       {fenetre?.type === 'sauver' && (
         <FenetreSauvegarder
-          nomPropose={`${etat?.fiche?.nom ?? titre ?? 'Partie'}, ${lieuNom}`}
+          nomPropose={nomSauvegarde}
           resultat={sauvegarde}
           onSauvegarder={sauvegarder}
           onFermer={() => setFenetre(null)}
         />
       )}
-      {fenetre?.type === 'quitter' && (
+      {pause && (
+        <BullePause
+          pause={pause}
+          rappel={rappelPause}
+          nomPropose={nomSauvegarde}
+          resultat={sauvegarde}
+          onSauvegarder={sauvegarder}
+          onQuitter={quitter}
+        />
+      )}
+      {fenetre?.type === 'quitter' && !pause && (
         <ModaleConfirmation titre="Quitter la partie" action="Quitter" onConfirmer={() => quitter()} onFermer={() => setFenetre(null)}>
           {fin
             ? 'L’histoire est terminée : il n’y a rien à perdre.'

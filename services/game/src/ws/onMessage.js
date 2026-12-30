@@ -17,6 +17,7 @@ const {
   toTurnState,
   toPartyState,
   appendCombatLog,
+  PAUSED,
 } = require('../game/gameRegistry');
 const { broadcast, broadcastEach } = require('./rooms');
 const { settleTable, refreshPlayers } = require('./table');
@@ -181,6 +182,10 @@ async function onMessage(ws, raw) {
     }
     if (turn.busy) {
       safeSend(ws, { type: 'error', text: 'A turn is already being resolved.' });
+      return;
+    }
+    if (turn.pause) {
+      safeSend(ws, { type: 'error', text: PAUSED });
       return;
     }
     const advanced = nextTurn(gameId);

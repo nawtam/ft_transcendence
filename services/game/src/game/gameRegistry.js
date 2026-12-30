@@ -1,6 +1,6 @@
 const { randomInt } = require('crypto');
 const { resetGame, getPlayer, getWorld, persistSession, forgetGame, forgetPlayer, enqueue } = require('./sessionStore');
-const { characterId, get, placeName, CLASS_LABELS } = require('./content');
+const { characterId, get, nameOf, placeName, CLASS_LABELS } = require('./content');
 const { prepareGame, validatePoints } = require('./setup');
 const { claimOwnHero, pickHero, resumeGame } = require('./resume');
 const { saveGame, deleteGame } = require('../db/gamesRepo');
@@ -9,6 +9,9 @@ const { validatePick, cleanText, MAX_CHAT } = require('../security/validate');
 const { isHere, expectPlayer } = require('../ws/rooms');
 
 const games = new Map();
+
+/** Réponse à qui veut jouer pendant la pause. */
+const PAUSED = 'La partie est en pause : il faut être au moins deux pour continuer.';
 
 const classLabel = (id) => CLASS_LABELS[get('character', id)?.type] || '';
 
@@ -135,6 +138,26 @@ function ensureCombat(game) {
   return game.combat;
 }
 
+/**
+ * À plusieurs, l'histoire n'avance pas avec un seul joueur à la table. Renvoie null,
+ * ou ceux qu'on attend : partis pour de bon (quitte) ou simplement déconnectés.
+ */
+function pauseOf(game) {
+  if (!game?.lobby?.started || game.mode === 'solo' || getWorld(game.gameId).fin) return null;
+  const members = idsOf(game);
+  const away = members.filter((id) => !isHere(game.gameId, id));
+  if (members.length - away.length >= 2) return null;
+  const card = (id, quitte) => {
+    const seat = game.lobby.players[id];
+    return { id, username: seat?.username || id, personnage: nameOf('character', seat?.personnageId) || 'Aventurier', quitte };
+  };
+  return {
+    /** Plus personne d'autre n'est inscrit : son départ ferme la partie. */
+    dernier: members.length === 1,
+    absents: [...away.map((id) => card(id, false)), ...(game.partis || []).map((id) => card(id, true))],
+  };
+}
+
 function toTurnState(game) {
   const combat = ensureCombat(game);
   return {
@@ -145,6 +168,7 @@ function toTurnState(game) {
     maxPa: combat.maxPa,
     paByUser: { ...combat.paByUser },
     tour: getWorld(game.gameId).tour,
+    pause: pauseOf(game),
     players: (game.playerIds || []).map((id) => {
       const p = game.lobby?.players?.[String(id)];
       return { id: String(id), username: p?.username || String(id) };
@@ -175,6 +199,7 @@ function canAct(gameId, userId) {
   }
   if (getWorld(gameId).fin) return { ok: false, error: 'Cette histoire est terminée.' };
   if (getPlayer(gameId, userId).mort) return { ok: false, error: 'Ton personnage est tombé.' };
+  if (pauseOf(game)) return { ok: false, error: PAUSED };
   const combat = ensureCombat(game);
   if (combat.busy) {
     return { ok: false, error: 'A turn is already being resolved.' };
@@ -248,9 +273,11 @@ function ensureTurn(gameId) {
   const combat = ensureCombat(game);
   if (combat.busy) return false;
   const current = String(combat.currentTurnUserId);
-  if (idsOf(game).includes(current) && isHere(gameId, current)) return false;
+  const seated = idsOf(game).includes(current);
+  // En pause, le tour attend lui aussi : on reprendra exactement là où on en était.
+  if (seated && (isHere(gameId, current) || pauseOf(game))) return false;
   // Après un départ, le joueur suivant occupe déjà la place du partant.
-  giveTurn(game, idsOf(game).includes(current) ? combat.turnIndex + 1 : combat.turnIndex);
+  giveTurn(game, seated ? combat.turnIndex + 1 : combat.turnIndex);
   return String(combat.currentTurnUserId) !== current;
 }
 
@@ -645,5 +672,7 @@ module.exports = {
   keepOneGameEach,
   leaveGame,
   ensureTurn,
+  pauseOf,
+  PAUSED,
   isParticipant,
 };

@@ -1,7 +1,7 @@
 /** Sauvegarder, recharger et terminer une partie. */
 const repo = require('../db/savesRepo');
 const { recordMatch } = require('../db/statsRepo');
-const { STATE_FORMAT, getSession, getWorld, getParty, getActiveParty, exportState } = require('./sessionStore');
+const { STATE_FORMAT, getSession, getWorld, getParty, getActiveParty, exportState, enqueue } = require('./sessionStore');
 const { getGame, isMember, createGame, ensureLobbyPlayer, setLobbyReady, startLobby, advanceTurn, activeGameOf } = require('./gameRegistry');
 const { WORLD, OBJECTIVE, get, nameOf, placeName } = require('./content');
 const { heroCard, prepareResume } = require('./resume');
@@ -52,12 +52,12 @@ const snapshot = (game, ownerId) => ({
 async function autosave(gameId) {
   const game = getGame(gameId);
   if (!game?.lobby?.started || getWorld(gameId).fin) return;
-  try {
-    await repo.upsertAuto({ ...snapshot(game, game.hostUserId), name: game.titre });
-  } catch (err) {
-    console.error('autosave', gameId, err.message);
-  }
+  const taken = { ...snapshot(game, game.hostUserId), name: game.titre };
+  await enqueue(gameId, () => repo.upsertAuto(taken));
 }
+
+/** « Quitter sans sauvegarder » : le dernier joueur parti, la sauvegarde automatique s'efface aussi. */
+const dropAutosave = (gameId) => enqueue(gameId, () => repo.deleteAuto(gameId));
 
 /** N'importe quel joueur de la table peut garder ce moment. La sauvegarde est à lui. */
 async function saveNow(gameId, userId, name) {
@@ -139,14 +139,14 @@ async function closeGame(gameId) {
         xp: player.xp,
       })),
     });
-    if (world.fin.resultat === 'victoire') await repo.deleteAuto(gameId);
+    if (world.fin.resultat === 'victoire') await dropAutosave(gameId);
   } catch (err) {
     console.error('close game', gameId, err.message);
   }
 }
 
 module.exports = {
-  autosave, saveNow, loadSave, renameSave, nextTurn, closeGame,
+  autosave, dropAutosave, saveNow, loadSave, renameSave, nextTurn, closeGame,
   listSaves: (userId) => repo.listSaves(String(userId)),
   deleteSave: (userId, id) => repo.deleteSave(String(userId), id),
 };

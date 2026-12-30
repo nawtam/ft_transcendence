@@ -234,8 +234,17 @@ test('équipe : chacun peut sauvegarder, et la sauvegarde lui appartient', { ski
   assert.deepEqual([await names(ana), await names(bob)], [['Place de Lancélion, tour 1'], ['à moi']]);
 
   assert.equal((await call(cleo, 'POST', `/games/${game.gameId}/join`, {})).status, 400);
+  const autos = async (id) => (await call(id, 'GET', '/saves')).body.sauvegardes.filter((s) => s.gameId === game.gameId && s.type === 'auto').length;
+  assert.equal(await autos(ana), 1);
+  // Seul à la table, on peut encore sauvegarder ; partir en dernier efface la sauvegarde automatique.
+  await quit(ana);
+  b.send({ type: 'save', name: 'seul' });
+  await pause(150);
+  assert.equal(b.last('save_result').ok, true);
+  await quit(bob);
+  await pause(80);
+  assert.deepEqual([await autos(ana), await autos(bob), await names(bob)], [0, 0, ['seul', 'à moi']]);
   for (const link of [a, b]) link.ws.close();
-  for (const id of [ana, bob]) await quit(id);
 });
 
 test('reprise : un lobby, deux joueurs au moins, et chacun retrouve l’état sauvegardé', { skip }, async () => {

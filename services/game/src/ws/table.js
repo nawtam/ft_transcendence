@@ -7,7 +7,7 @@
  * sans cela, se déconnecter pendant son tour bloquerait toute la table.
  */
 const { getGame, leaveGame, ensureTurn, toLobbyState, toTurnState, toPartyState } = require('../game/gameRegistry');
-const { autosave } = require('../game/saves');
+const { autosave, dropAutosave } = require('../game/saves');
 const { getWorld } = require('../game/sessionStore');
 const { refresh } = require('../social/service');
 const { ABSENCE_MS, broadcast, dismiss, hasPlayers, isConnected, missingFor } = require('./rooms');
@@ -20,8 +20,11 @@ const refreshPlayers = (...userIds) => refresh(...userIds.map(String)).catch((er
 
 /** Un joueur sort de la partie : ses fenêtres se ferment, les autres voient la table à jour. */
 function quitTable(gameId, userId, raison = 'quitte') {
+  const game = getGame(gameId);
+  const unfinished = game?.lobby?.started && game.mode !== 'solo' && !getWorld(gameId).fin;
   const left = leaveGame(gameId, userId);
   if (!left.ok) return left;
+  if (left.closed && unfinished) dropAutosave(gameId);
   dismiss(gameId, userId, { type: 'lobby_left', gameId, raison });
   if (!left.closed) showTable(gameId);
   settleTable(gameId);

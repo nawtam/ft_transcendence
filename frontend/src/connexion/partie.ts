@@ -247,12 +247,21 @@ export interface EtatJoueur {
   journal: Journal;
 }
 
+/** Un seul joueur à la table : l'histoire attend. */
+export interface Pause {
+  // Personne d'autre n'est inscrit : son départ ferme la partie
+  dernier: boolean;
+  // quitte : parti pour de bon ; sinon, simplement déconnecté
+  absents: { id: string; username: string; personnage: string; quitte: boolean }[];
+}
+
 export interface EtatTour {
   currentTurnUserId: string | null;
   busy: boolean;
   maxPa: number;
   tour: number;
   paByUser: Record<string, number>;
+  pause: Pause | null;
 }
 
 export interface Equipier {

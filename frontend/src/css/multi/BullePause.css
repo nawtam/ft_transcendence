@@ -1,0 +1,88 @@
+/* Dernier joueur à la table : trois issues, puis une barre discrète s'il attend. */
+.choix-pause {
+  display: grid;
+  gap: 10px;
+}
+
+.choix-pause button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border: 1px solid rgba(202, 161, 83, 0.4);
+  border-radius: 8px;
+  background: none;
+  color: #e3c179;
+  font: inherit;
+  font-size: 1.08rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.choix-pause button:hover {
+  background-color: rgba(202, 161, 83, 0.14);
+}
+
+.choix-pause svg {
+  flex-shrink: 0;
+}
+
+.choix-pause small {
+  display: block;
+  color: #b7ab98;
+  font-size: 0.95rem;
+}
+
+.choix-pause .choix-pause__quitter {
+  border-color: var(--danger-50);
+  color: var(--color-danger);
+}
+
+.choix-pause .choix-pause__quitter:hover {
+  background-color: var(--danger-15);
+}
+
+/* La saisie est fermée pendant l'attente : la barre prend sa place. */
+.page-jeu:has(.attente) .panneau-jeu--recit .chat-box__saisie {
+  visibility: hidden;
+}
+
+.attente {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 8px 8px 8px 16px;
+  transform: translateX(-50%);
+  border: 1px solid #caa153;
+  border-radius: 8px;
+  background-color: #17100b;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+  color: #f1e9db;
+}
+
+.attente svg {
+  flex-shrink: 0;
+  color: #caa153;
+}
+
+.attente button {
+  padding: 7px 14px;
+  border: 1px solid rgba(202, 161, 83, 0.5);
+  border-radius: 6px;
+  background: none;
+  color: #e3c179;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.attente button:hover {
+  background-color: rgba(202, 161, 83, 0.16);
+}

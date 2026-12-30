@@ -142,6 +142,7 @@ function write(gameId, task) {
   const next = (writes.get(gameId) || Promise.resolve()).then(task).catch((err) => console.error('save session', gameId, err.message));
   writes.set(gameId, next);
   next.then(() => { if (writes.get(gameId) === next) writes.delete(gameId); });
+  return next;
 }
 
 /** Attend que tout soit écrit (arrêt du service, tests). */

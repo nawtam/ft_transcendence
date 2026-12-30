@@ -135,13 +135,53 @@ test('points d’action : vérifiés avant d’agir, et dépensés même si le n
   one.ws.close(); two.ws.close();
 });
 
-test('le tour d’un joueur parti passe au suivant', async () => {
-  const { one, two } = await startedGame(50, 51);
-  assert.equal(two.last('turn_state').currentTurnUserId, '50');
+test('dernier joueur : la partie se met en pause, et reprend au retour d’un joueur', async () => {
+  const { gameId, one, two } = await startedGame(50, 51);
+  assert.equal(two.last('turn_state').pause, null);
+  // Page fermée : on attend un peu, puis la table s'arrête sans que le tour change de main.
   one.ws.close();
   await pause(350);
-  assert.equal(two.last('turn_state').currentTurnUserId, '51');
-  two.ws.close();
+  let turn = two.last('turn_state');
+  assert.deepEqual([turn.currentTurnUserId, turn.pause.dernier, turn.pause.absents.map((a) => [a.id, a.quitte])], ['50', false, [['50', false]]]);
+
+  // Départ pour de bon : le dernier a la main, mais ne peut pas avancer.
+  assert.equal((await call(50, 'POST', `/games/${gameId}/leave`, {})).status, 200);
+  turn = two.last('turn_state');
+  assert.deepEqual([turn.currentTurnUserId, turn.pause.dernier, turn.pause.absents.map((a) => a.quitte)], ['51', true, [true]]);
+  two.send({ type: 'action', message: 'je vais à la forge' });
+  two.send({ type: 'end_turn' });
+  await pause(80);
+  assert.deepEqual(two.got.filter((m) => m.type === 'error').map((m) => /en pause/.test(m.text)), [true, true]);
+
+  // Un inconnu n'entre pas, l'ancien joueur si, et l'histoire repart.
+  assert.equal((await call(52, 'POST', `/games/${gameId}/join`, {})).status, 400);
+  assert.equal((await call(50, 'POST', `/games/${gameId}/join`, {})).status, 200);
+  assert.equal(two.last('turn_state').pause, null);
+  const back = await connect(gameId, { id: 50 });
+  two.send({ type: 'end_turn' });
+  await pause(60);
+  assert.equal(back.last('turn_state').currentTurnUserId, '50');
+
+  // Le dernier parti, la partie n'existe plus : personne ne peut y revenir.
+  for (const id of [50, 51]) assert.equal((await call(id, 'POST', `/games/${gameId}/leave`, {})).status, 200);
+  assert.equal((await call(50, 'POST', `/games/${gameId}/join`, {})).status, 404);
+});
+
+test('le tour d’un joueur déconnecté passe au suivant quand il reste assez de monde', async () => {
+  const ids = [55, 56, 57];
+  const game = await (await call(55, 'POST', '/games', { mode: 'cooperatif', maxPlayers: 3 })).json();
+  for (const id of [56, 57]) await call(id, 'POST', `/games/${game.gameId}/join`, {});
+  const links = [];
+  for (const id of ids) links.push(await connect(game.gameId, { id }));
+  for (const link of links) link.send({ type: 'lobby_ready', ready: true });
+  await pause(60);
+  links[0].send({ type: 'lobby_start' });
+  await pause(60);
+  assert.equal(links[1].last('turn_state').currentTurnUserId, '55');
+  links[0].ws.close();
+  await pause(350);
+  assert.deepEqual([links[1].last('turn_state').currentTurnUserId, links[1].last('turn_state').pause], ['56', null]);
+  for (const link of links) link.ws.close();
 });
 
 test('quitter un lobby en sort vraiment, et l’hôte passe la main', async () => {
