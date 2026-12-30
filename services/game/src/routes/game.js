@@ -4,8 +4,7 @@ const { createGame, setLobbyPick, setLobbyReady, startLobby, toPublicGame, ensur
 const { validatePoints } = require('../game/setup');
 const { cleanText, cleanId } = require('../security/validate');
 const { autosave, listSaves, loadSave, renameSave, deleteSave } = require('../game/saves');
-const { broadcastFullState } = require('../ws/onMessage');
-const { refreshPlayers } = require('../ws/table');
+const { settleTable, refreshPlayers } = require('../ws/table');
 const { limits } = require('../security/rateLimit');
 
 const content = {
@@ -58,9 +57,10 @@ function registerGameRoutes(app, { requireAuth, tooMany, onLoaded }) {
     try {
       const quota = limits.save.take(req.userId);
       if (!quota.ok) return tooMany(res, quota.retryAfter, 'Trop de chargements à la suite. Attends un peu.');
-      const loaded = await loadSave(req.userId, req.params.id);
+      const loaded = await loadSave(req.userId, req.username, req.params.id);
       if (!loaded.ok) return res.status(loaded.status).json({ error: loaded.error });
-      broadcastFullState(loaded.game);
+      settleTable(loaded.game.gameId);
+      refreshPlayers(req.userId);
       onLoaded?.(loaded.game, req.userId);
       return res.json(toPublicGame(loaded.game, req.userId));
     } catch (err) {

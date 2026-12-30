@@ -61,7 +61,7 @@ export default function Game() {
   const [fin, setFin] = useState<FinPartie | null>(null);
   const [finLue, setFinLue] = useState(false);
   const [personnages, setPersonnages] = useState<Personnage[]>([]);
-  const [hote, setHote] = useState<{ id: string; titre: string } | null>(null);
+  const [titre, setTitre] = useState<string>();
   const [fenetre, setFenetre] = useState<Fenetre | null>(null);
   const [sauvegarde, setSauvegarde] = useState<{ ok: boolean; error?: string } | null>(null);
   const lienRef = useRef<LienPartie | null>(null);
@@ -69,7 +69,7 @@ export default function Game() {
   const ajouter = (auteur: string, texte: string, auteurId?: string) =>
     setMessages((prev) => [...prev, { id: `${Date.now()}-${prev.length}`, auteur, texte, auteurId }]);
 
-  useTitrePage(hote?.titre);
+  useTitrePage(titre);
 
   useEffect(() => {
     let annule = false;
@@ -86,7 +86,7 @@ export default function Game() {
     if (!gameId) return;
     let annule = false;
     getGameById(gameId)
-      .then((partie) => !annule && partie && setHote({ id: String(partie.hote), titre: partie.titre }))
+      .then((partie) => !annule && partie && setTitre(partie.titre))
       .catch((err) => !annule && ajouter('Erreur', messageErreur(err)));
 
     const lien = ouvrirPartie(gameId, {
@@ -111,11 +111,6 @@ export default function Game() {
             return;
           case 'game_end':
             setFin(data);
-            return;
-          case 'game_loaded':
-            setFin(null);
-            setFinLue(false);
-            setIdees(PREMIERES_IDEES);
             return;
           case 'save_result':
             setSauvegarde({ ok: Boolean(data.ok), error: data.error });
@@ -167,7 +162,6 @@ export default function Game() {
     };
   }, [gameId, monId]);
 
-  const estHote = hote?.id === monId;
   const idActif = turn?.currentTurnUserId ? String(turn.currentTurnUserId) : null;
   const monTour = Boolean(monId && idActif === monId);
   const mesPa = monId && turn ? (turn.paByUser[monId] ?? 0) : 0;
@@ -204,9 +198,9 @@ export default function Game() {
   };
 
   // Libère vraiment la place : le compte peut aussitôt jouer ailleurs.
-  const quitter = async () => {
+  const quitter = async (destination = universe ? `/univers/${universe.id}` : '/') => {
     if (gameId) await quitterPartie(gameId);
-    navigate(universe ? `/univers/${universe.id}` : '/');
+    navigate(destination);
   };
 
   if (statut === 'refuse') {
@@ -468,15 +462,14 @@ export default function Game() {
       )}
       {fenetre?.type === 'sauver' && (
         <FenetreSauvegarder
-          nomPropose={`${etat?.fiche?.nom ?? hote?.titre ?? 'Partie'}, ${lieuNom}`}
+          nomPropose={`${etat?.fiche?.nom ?? titre ?? 'Partie'}, ${lieuNom}`}
           resultat={sauvegarde}
-          estHote={estHote}
           onSauvegarder={sauvegarder}
           onFermer={() => setFenetre(null)}
         />
       )}
       {fenetre?.type === 'quitter' && (
-        <ModaleConfirmation titre="Quitter la partie" action="Quitter" onConfirmer={quitter} onFermer={() => setFenetre(null)}>
+        <ModaleConfirmation titre="Quitter la partie" action="Quitter" onConfirmer={() => quitter()} onFermer={() => setFenetre(null)}>
           {fin
             ? 'L’histoire est terminée : il n’y a rien à perdre.'
             : 'Ton héros attendra ton retour tant qu’il reste un joueur dans la partie.'}

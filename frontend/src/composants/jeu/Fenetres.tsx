@@ -4,6 +4,7 @@ import {
   carteMedievale,
   duree,
   effetsDe,
+  messageErreur,
 } from '../../connexion/partie';
 import type {
   Equipier,
@@ -290,7 +291,6 @@ interface FenetreSauvegarderProps {
   nomPropose: string;
   /** Réponse du serveur à la dernière demande, ou null. */
   resultat: { ok: boolean; error?: string } | null;
-  estHote: boolean;
   onSauvegarder: (nom: string) => void;
   onFermer: () => void;
 }
@@ -298,7 +298,6 @@ interface FenetreSauvegarderProps {
 export function FenetreSauvegarder({
   nomPropose,
   resultat,
-  estHote,
   onSauvegarder,
   onFermer,
 }: FenetreSauvegarderProps) {
@@ -307,12 +306,10 @@ export function FenetreSauvegarder({
   return (
     <Modale titre="Sauvegarder" onFermer={onFermer}>
       <p className="modale__texte">
-        La partie se sauvegarde toute seule à chaque tour.{' '}
-        {estHote
-          ? 'Tu peux aussi garder ce moment précis pour y revenir plus tard.'
-          : 'Seul l’hôte peut garder un moment précis : en équipe, les sauvegardes lui appartiennent.'}
+        Garde ce moment précis : les lieux, les objets et l’état de chaque joueur. La sauvegarde sera dans ta page
+        Sauvegardes.
       </p>
-      {estHote && !resultat?.ok && (
+      {!resultat?.ok && (
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -358,9 +355,23 @@ export function EcranFin({
   fin: FinPartie;
   monId: string | null;
   onRelire: () => void;
-  onQuitter: () => void;
+  onQuitter: (destination?: string) => Promise<void>;
 }) {
+  const [enDepart, setEnDepart] = useState(false);
+  const [erreur, setErreur] = useState('');
   const gagne = fin.resultat === 'victoire' && (!monId || fin.gagnants.includes(monId));
+
+  const partir = async (destination?: string) => {
+    setErreur('');
+    setEnDepart(true);
+    try {
+      await onQuitter(destination);
+    } catch (err) {
+      setErreur(messageErreur(err));
+      setEnDepart(false);
+    }
+  };
+
   return (
     <div
       className={`ecran-fin ecran-fin--${gagne ? 'victoire' : 'defaite'}`}
@@ -393,10 +404,20 @@ export function EcranFin({
           {fin.quetes.length > 0 && <>. Quêtes accomplies : {fin.quetes.join(', ')}</>}.
         </p>
 
+        {erreur && (
+          <p className="ecran-fin__erreur" role="alert">
+            {erreur}
+          </p>
+        )}
         <div className="ecran-fin__actions">
-          <button type="button" onClick={onQuitter}>
+          <button type="button" onClick={() => partir()} disabled={enDepart}>
             Retour aux univers
           </button>
+          {fin.resultat === 'defaite' && (
+            <button type="button" onClick={() => partir('/sauvegardes')} disabled={enDepart}>
+              Reprendre une sauvegarde
+            </button>
+          )}
           <button type="button" onClick={onRelire}>
             Relire le récit
           </button>

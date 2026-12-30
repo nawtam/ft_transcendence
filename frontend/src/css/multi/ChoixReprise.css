@@ -1,0 +1,58 @@
+.choix-reprise {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+}
+
+.heros-sauve {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 10px 14px 10px 10px;
+  border: 1px solid var(--bordure-carte);
+  border-radius: 8px;
+  background-color: rgba(20, 15, 11, 0.55);
+}
+
+.heros-sauve--choisi {
+  border-color: var(--or);
+  background-color: rgba(202, 161, 83, 0.12);
+}
+
+.heros-sauve .heros-sauve__portrait {
+  width: 72px;
+  height: 72px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.heros-sauve__infos {
+  flex: 1;
+  min-width: 170px;
+  line-height: 1.4;
+}
+
+.heros-sauve__infos h3 {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--or-clair);
+}
+
+.heros-sauve__infos small {
+  margin-left: 4px;
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  font-weight: 400;
+  color: var(--texte-attenue);
+}
+
+.heros-sauve__objets,
+.heros-sauve__etat {
+  color: var(--texte-attenue);
+}
+
+.heros-sauve--choisi .heros-sauve__etat {
+  color: var(--or-clair);
+}

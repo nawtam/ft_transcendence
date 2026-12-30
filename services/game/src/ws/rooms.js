@@ -43,10 +43,6 @@ function broadcast(gameId, payload) {
   }
 }
 
-function eachSocket(gameId, action) {
-  for (const ws of rooms.get(gameId) || []) if (ws.readyState === 1) action(ws);
-}
-
 /** Comme broadcast, mais avec un contenu propre à chaque joueur. */
 function broadcastEach(gameId, buildPayload) {
   for (const ws of rooms.get(gameId) || []) {
@@ -100,6 +96,6 @@ function hasPlayers(gameId) {
 }
 
 module.exports = {
-  ABSENCE_MS, joinRoom, leaveRoom, broadcast, broadcastEach, eachSocket, dismiss,
+  ABSENCE_MS, joinRoom, leaveRoom, broadcast, broadcastEach, dismiss,
   isConnected, isPlaying, isHere, missingFor, expectPlayer, hasPlayers, onPresenceChange,
 };

@@ -2,6 +2,7 @@ const { randomInt } = require('crypto');
 const { resetGame, getPlayer, getWorld, persistSession, forgetGame, forgetPlayer, enqueue } = require('./sessionStore');
 const { characterId, get, placeName, CLASS_LABELS } = require('./content');
 const { prepareGame, validatePoints } = require('./setup');
+const { claimOwnHero, pickHero, resumeGame } = require('./resume');
 const { saveGame, deleteGame } = require('../db/gamesRepo');
 const { hashPassword, verifyPassword, needsRehash } = require('../security/passwords');
 const { validatePick, cleanText, MAX_CHAT } = require('../security/validate');
@@ -102,8 +103,11 @@ function toLobbyState(game) {
   return {
     type: 'lobby_state',
     gameId: game.gameId,
+    universeId: game.universeId,
     hostUserId: String(game.hostUserId),
+    maxPlayers: game.maxPlayers,
     started: lobby.started,
+    reprise: game.reprise ? { nom: game.reprise.nom, tour: game.reprise.tour, places: game.reprise.places } : null,
     messages: lobby.messages || [],
     players: game.playerIds.map((id) => {
       const p = lobby.players[String(id)] || {
@@ -257,12 +261,13 @@ function setLobbyReady(gameId, userId, ready) {
     return { ok: false, error: 'Not a member of this game.' };
   }
   const player = ensureLobbyPlayer(game, userId);
+  if (ready && game.reprise && !player.place) return { ok: false, error: 'Choisis d’abord le personnage que tu reprends.' };
   player.ready = Boolean(ready);
   persist(game);
   return { ok: true, state: toLobbyState(game) };
 }
 
-function setLobbyPick(gameId, userId, personnageId, points = null) {
+function setLobbyPick(gameId, userId, personnageId, points = null, place = null) {
   const game = games.get(gameId);
   if (!game) return { ok: false, error: 'Game not found.' };
   if (!game.playerIds.map(String).includes(String(userId))) {
@@ -270,6 +275,12 @@ function setLobbyPick(gameId, userId, personnageId, points = null) {
   }
 
   if (game.lobby?.started) return { ok: false, error: 'La partie a déjà commencé.' };
+  if (game.reprise) {
+    const taken = pickHero(game, String(userId), place);
+    if (!taken.ok) return taken;
+    persist(game);
+    return { ok: true, state: toLobbyState(game) };
+  }
   const pick = validatePick(personnageId);
   if (!pick.ok) return pick;
   const id = pick.value && characterId(pick.value);
@@ -320,14 +331,13 @@ async function createGame({
   password = null,
   titre = null,
   universeId = null,
+  reprise = null,
 } = {}) {
   let passwordHash = null;
   if (visibilite === 'prive') {
+    // Sans mot de passe, on n'entre que sur invitation.
     const pwd = typeof password === 'string' ? password.trim() : '';
-    if (!pwd) {
-      return { ok: false, error: 'Password required for private games.' };
-    }
-    passwordHash = await hashPassword(pwd);
+    if (pwd) passwordHash = await hashPassword(pwd);
   } else {
     visibilite = 'public';
   }
@@ -347,6 +357,7 @@ async function createGame({
     universeId: universeId || null,
     playerIds: [],
     createdAt: new Date().toISOString(),
+    ...(reprise && { reprise }),
   };
 
   games.set(gameId, meta);
@@ -355,6 +366,7 @@ async function createGame({
   getPlayer(gameId, String(hostUserId));
   persistSession(gameId, String(hostUserId));
   ensureLobbyPlayer(meta, hostUserId);
+  if (reprise) claimOwnHero(meta, String(hostUserId));
   expectPlayer(gameId, hostUserId);
   persist(meta);
 
@@ -372,13 +384,14 @@ function toPublicGame(game, viewerId = null) {
       visibilite: game.visibilite,
       universeId: game.universeId,
       nbJoueurs: game.playerIds.length,
-      hasPassword: true,
+      hasPassword: Boolean(game.passwordHash),
     };
   }
-  const { password, passwordHash, lobby, combat, combatLog, partis, ...safe } = game;
+  const { password, passwordHash, lobby, combat, combatLog, partis, reprise, ...safe } = game;
   return {
     ...safe,
-    hasPassword: game.visibilite === 'prive',
+    hasPassword: Boolean(passwordHash),
+    reprise: Boolean(reprise),
     hostName: lobby?.players?.[String(game.hostUserId)]?.username || null,
     started: Boolean(lobby?.started),
     /** Il l'a quittée en cours de route : sa place l'attend. */
@@ -413,7 +426,10 @@ async function joinGame(gameId, userId, password = null, { invited = false } = {
   if (elsewhere) return elsewhere;
   if (game.lobby?.started) return comeBack(game, uid);
 
-  if (game.visibilite === 'prive' && !invited) {
+  // Une sauvegarde reprise reste ouverte à ceux qui y jouaient.
+  const expected = invited || Boolean(game.reprise?.places.some((p) => p.id === uid));
+  if (game.visibilite === 'prive' && !expected) {
+    if (!game.passwordHash) return { ok: false, status: 403, error: 'Cette partie est sur invitation.' };
     const pwd = typeof password === 'string' ? password.trim().slice(0, 128) : '';
     if (!pwd || !(await verifyPassword(pwd, game.passwordHash))) {
       return { ok: false, error: 'Invalid password.' };
@@ -435,6 +451,7 @@ async function joinGame(gameId, userId, password = null, { invited = false } = {
   getPlayer(gameId, uid);
   persistSession(gameId, uid);
   ensureLobbyPlayer(game, uid);
+  if (game.reprise) claimOwnHero(game, uid);
   expectPlayer(gameId, uid);
   persist(game);
 
@@ -536,10 +553,20 @@ function startLobby(gameId, userId) {
     return { ok: false, error: 'All players must be ready.' };
   }
 
+  if (game.reprise && !players.every((p) => p.place)) {
+    return { ok: false, error: 'Chaque joueur doit choisir un personnage.' };
+  }
+
   lobby.started = true;
-  game.combatLog = [];
-  prepareGame(game);
-  initTurns(gameId);
+  if (game.reprise) {
+    resumeGame(game);
+    ensureTurn(gameId);
+    persist(game);
+  } else {
+    game.combatLog = [];
+    prepareGame(game);
+    initTurns(gameId);
+  }
 
   return {
     ok: true,
@@ -579,16 +606,6 @@ function toPartyState(game) {
   };
 }
 
-/** Remet en jeu une partie sauvegardée, à la place de son état actuel. */
-function restoreGame(saved) {
-  const game = { ...(games.get(saved.gameId) || {}), ...structuredClone(saved) };
-  ensureLobby(game).started = true;
-  ensureCombat(game).busy = false;
-  games.set(game.gameId, game);
-  persist(game);
-  return game;
-}
-
 function appendCombatLog(gameId, entries) {
   const game = games.get(gameId);
   if (!game || !Array.isArray(entries) || entries.length === 0) return;
@@ -601,7 +618,6 @@ function appendCombatLog(gameId, entries) {
 }
 
 module.exports = {
-  restoreGame,
   createGame,
   getGame,
   listGames,

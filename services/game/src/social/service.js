@@ -193,11 +193,12 @@ async function answerInvitation(userId, gameId, accept) {
   return { ok: true, gameId: game.gameId, universeId: game.universeId, enCours: Boolean(game.lobby?.started) };
 }
 
-/** Prévient la table qu'une sauvegarde vient d'être reprise par l'hôte. */
+/** Une sauvegarde est reprise : ceux qui y jouaient sont invités à revenir, amis ou non. */
 async function announceResume(game, userId) {
-  const host = await repo.getProfile(userId);
-  for (const id of game.playerIds.map(String)) {
-    if (id !== userId) sendTo(id, { type: 'game_resumed', gameId: game.gameId, titre: game.titre, de: host?.pseudo || 'L’hôte' });
+  for (const { id } of game.reprise?.places || []) {
+    if (id === userId || (await repo.isBlocked(userId, id))) continue;
+    await repo.invite(game.gameId, userId, id);
+    await refresh(id);
   }
 }
 

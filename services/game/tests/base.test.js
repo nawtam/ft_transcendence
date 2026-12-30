@@ -22,7 +22,7 @@ let port;
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 // Identifiants propres à chaque passage : la base peut servir plusieurs fois.
 const run = Date.now().toString(36);
-const [ana, bob, cleo, dan] = ['ana', 'bob', 'cleo', 'dan'].map((n) => `${n}${run}`);
+const [ana, bob, cleo, dan, eve, fay, gus] = ['ana', 'bob', 'cleo', 'dan', 'eve', 'fay', 'gus'].map((n) => `${n}${run}`);
 const cookie = (id) => `access_token=${jwt.sign({ type: 'access', username: id }, privateKey, { algorithm: 'RS256', issuer: 'auth', audience: 'rpg', subject: id, expiresIn: 600 })}`;
 async function call(id, method, url, body) {
   const res = await fetch(`http://127.0.0.1:${port}${url}`, { method, headers: { 'Content-Type': 'application/json', Cookie: cookie(id) }, body: body && JSON.stringify(body) });
@@ -53,7 +53,7 @@ test.before(async () => {
   });
   require('../src/index');
   await ready;
-  for (const id of [ana, bob, cleo, dan]) await call(id, 'GET', '/me');
+  for (const id of [ana, bob, cleo, dan, eve, fay, gus]) await call(id, 'GET', '/me');
 });
 test.after(() => { if (!skip) setTimeout(() => process.exit(), 50).unref(); });
 
@@ -106,8 +106,10 @@ test('solo : la partie démarre aussitôt et se sauvegarde', { skip }, async () 
   await quit(ana);
   assert.equal(await game.closed, 1008);
   assert.equal((await call(ana, 'POST', '/saves/pas-un-uuid/load', {})).status, 404);
-  assert.equal((await call(ana, 'POST', `/saves/${manual.id}/load`, {})).status, 200);
-  const resumed = await connect(ana, `gameId=${gameId}`);
+  const { status, body: again } = await call(ana, 'POST', `/saves/${manual.id}/load`, {});
+  assert.deepEqual([status, again.started, again.mode], [200, true, 'solo'], 'seul, on repart tout de suite');
+  assert.notEqual(again.gameId, gameId);
+  const resumed = await connect(ana, `gameId=${again.gameId}`);
   resumed.send({ type: 'turn_sync' });
   await pause(100);
   assert.equal(resumed.last('player_state').location, 'chateau');
@@ -212,7 +214,7 @@ test('invitation : un ami entre sans mot de passe, les autres non', { skip }, as
   b.ws.close();
 });
 
-test('équipe : seul l’hôte sauvegarde, et la reprise ramène toute la table', { skip }, async () => {
+test('équipe : chacun peut sauvegarder, et la sauvegarde lui appartient', { skip }, async () => {
   for (const id of [ana, bob]) await quit(id);
   const { body: game } = await call(ana, 'POST', '/games', { mode: 'cooperatif', maxPlayers: 3 });
   await call(bob, 'POST', `/games/${game.gameId}/join`, {});
@@ -223,16 +225,100 @@ test('équipe : seul l’hôte sauvegarde, et la reprise ramène toute la table'
   await pause(120);
   b.send({ type: 'save', name: 'à moi' });
   await pause(80);
-  assert.equal(b.last('save_result').ok, false);
+  assert.equal(b.last('save_result').ok, true, 'même sans être l’hôte');
+  assert.equal(b.last('save_result').save.resume.joueurs.length, 2);
   a.send({ type: 'save' });
   await pause(120);
-  const { save } = a.last('save_result');
-  assert.equal(save.nom, 'Place de Lancélion, tour 1');
-  assert.equal(save.resume.joueurs.length, 2);
+  assert.equal(a.last('save_result').save.nom, 'Place de Lancélion, tour 1');
+  const names = async (id) => (await call(id, 'GET', '/saves')).body.sauvegardes.filter((s) => s.gameId === game.gameId && s.type === 'manuelle').map((s) => s.nom);
+  assert.deepEqual([await names(ana), await names(bob)], [['Place de Lancélion, tour 1'], ['à moi']]);
 
   assert.equal((await call(cleo, 'POST', `/games/${game.gameId}/join`, {})).status, 400);
   for (const link of [a, b]) link.ws.close();
   for (const id of [ana, bob]) await quit(id);
+});
+
+test('reprise : un lobby, deux joueurs au moins, et chacun retrouve l’état sauvegardé', { skip }, async () => {
+  const store = require('../src/game/sessionStore');
+  const items = (id, gameId) => store.getPlayer(gameId, id).playerStats.inventory.map((i) => i.id);
+  await befriend(eve, gus);
+  const { body: game } = await call(fay, 'POST', '/games', { mode: 'cooperatif', maxPlayers: 3 });
+  await call(eve, 'POST', `/games/${game.gameId}/join`, {});
+  const [f, e] = [await connect(fay, `gameId=${game.gameId}`), await connect(eve, `gameId=${game.gameId}`)];
+  f.send({ type: 'lobby_pick', personnageId: 'morvan' });
+  e.send({ type: 'lobby_pick', personnageId: 'brianne' });
+  for (const link of [f, e]) link.send({ type: 'lobby_ready', ready: true });
+  await pause(80);
+  f.send({ type: 'lobby_start' });
+  await pause(120);
+  f.send({ type: 'action', message: 'je vais à la forge' });
+  await pause(200);
+  // Fay obtient un objet rare, Eve sauvegarde, puis Fay le perd.
+  store.getPlayer(game.gameId, fay).playerStats.inventory.push(store.toItem('langue-dragon'));
+  e.send({ type: 'save', name: 'La langue en poche' });
+  await pause(150);
+  const { save } = e.last('save_result');
+  assert.deepEqual(save.resume.joueurs.find((j) => j.id === fay).lieu, 'Forge de Lancélion');
+  store.getPlayer(game.gameId, fay).playerStats.inventory.pop();
+  f.send({ type: 'action', message: 'je vais à la place' });
+  await pause(200);
+  for (const id of [fay, eve]) await quit(id);
+
+  // Eve reprend seule : rien ne démarre tant qu'il manque un deuxième joueur.
+  const fs = await social(fay);
+  const { status, body: again } = await call(eve, 'POST', `/saves/${save.id}/load`, {});
+  assert.deepEqual([status, again.started, again.maxPlayers, again.visibilite, again.reprise], [200, false, 2, 'prive', true]);
+  assert.equal(JSON.stringify(again).includes('playerStats'), false, 'le contenu de la sauvegarde reste au serveur');
+  await pause(100);
+  assert.equal(fs.last('social_state').invitations[0].gameId, again.gameId, 'l’ancienne joueuse est prévenue');
+  let e2 = await connect(eve, `gameId=${again.gameId}`);
+  e2.send({ type: 'lobby_ready', ready: true });
+  e2.send({ type: 'lobby_start' });
+  await pause(100);
+  assert.match(e2.last('error').text, /at least 2/);
+  const { reprise, players } = e2.last('lobby_state');
+  assert.equal(players[0].place, eve, 'elle retrouve son personnage d’office');
+  assert.deepEqual(reprise.places.find((p) => p.id === fay).objets.at(-1), store.toItem('langue-dragon').name);
+
+  // Gus n'y était pas : invité, il prend le personnage de Fay tel qu'il était.
+  assert.equal((await call(gus, 'POST', `/games/${again.gameId}/join`, {})).status, 403);
+  await call(eve, 'POST', '/invitations', { gameId: again.gameId, userId: gus });
+  assert.equal((await call(gus, 'POST', `/invitations/${again.gameId}/accept`, {})).status, 200);
+  const g = await connect(gus, `gameId=${again.gameId}`);
+  g.send({ type: 'lobby_ready', ready: true });
+  await pause(60);
+  assert.match(g.last('error').text, /Choisis/);
+  g.send({ type: 'lobby_pick', place: eve });
+  await pause(60);
+  assert.match(g.last('error').text, /already taken/);
+  g.send({ type: 'lobby_pick', place: fay });
+  g.send({ type: 'lobby_ready', ready: true });
+  await pause(60);
+  e2.send({ type: 'lobby_start' });
+  await pause(120);
+  g.send({ type: 'turn_sync' });
+  await pause(80);
+  assert.equal(g.last('player_state').location, 'forge');
+  assert.equal(g.last('player_state').fiche.nom, 'Morvan');
+  assert.ok(items(gus, again.gameId).includes('langue-dragon'), 'l’objet perdu ensuite est de retour');
+  assert.equal(e2.last('player_state')?.location ?? 'place-village', 'place-village');
+  // Sa place est prise, et la partie est lancée : Fay ne peut plus la rejoindre.
+  assert.equal((await call(fay, 'POST', `/games/${again.gameId}/join`, {})).status, 400);
+  for (const id of [eve, gus]) await quit(id);
+
+  // Deuxième reprise : cette fois Fay revient et récupère son personnage des mains de Gus.
+  const { body: third } = await call(eve, 'POST', `/saves/${save.id}/load`, {});
+  e2 = await connect(eve, `gameId=${third.gameId}`);
+  assert.equal((await call(fay, 'POST', `/games/${third.gameId}/join`, {})).status, 200, 'sans mot de passe ni invitation');
+  const f2 = await connect(fay, `gameId=${third.gameId}`);
+  f2.send({ type: 'lobby_sync' });
+  await pause(60);
+  assert.equal(f2.last('lobby_state').players.find((p) => p.id === fay).place, fay);
+  f2.send({ type: 'lobby_pick', place: eve });
+  await pause(60);
+  assert.match(f2.last('error').text, /propre personnage/);
+  for (const id of [eve, fay]) await quit(id);
+  for (const link of [fs, f2, e2, g]) link.ws.close();
 });
 
 test('fin de partie : inscrite une seule fois au profil', { skip }, async () => {
@@ -252,7 +338,9 @@ test('fin de partie : inscrite une seule fois au profil', { skip }, async () => 
     const { body } = await call(dan, 'GET', '/me');
     assert.deepEqual([body.stats.parties, body.stats.victoires, body.stats.xp, body.stats.niveau], [1, 1, 500, 2]);
     assert.equal(body.historique[0].personnage, 'Sire Arthur');
-    assert.equal((await call(dan, 'POST', `/saves/${save.id}/load`, {})).status, 200);
+    const { status, body: again } = await call(dan, 'POST', `/saves/${save.id}/load`, {});
+    assert.equal(status, 200);
+    game = await connect(dan, `gameId=${again.gameId}`);
   }
   assert.equal((await call(dan, 'POST', '/me/avatar', { avatar: 'dragon' })).status, 200);
   assert.equal((await call(dan, 'POST', '/me/avatar', { avatar: '../../x' })).status, 400);

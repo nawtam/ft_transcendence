@@ -743,6 +743,10 @@
   margin-left: auto;
   font-weight: 600;
 }
+.ecran-fin__erreur {
+  margin-top: 14px;
+  color: #7c2a38;
+}
 .ecran-fin__actions {
   display: flex;
   flex-wrap: wrap;

@@ -1,7 +1,7 @@
 import { apiFetch, lireErreur, traduireErreur } from '../back/client';
 import { refreshSession } from '../context/authSession';
 
-// Tout ce que la page de jeu échange avec le service game : lecture, sauvegardes,
+// Tout ce que la page de jeu échange avec le service game : lecture,
 // connexion en direct, et la forme des messages reçus.
 
 /* ===================== Requêtes ===================== */
@@ -44,23 +44,6 @@ export interface Personnage {
 
 /** Fiches des héros de l'univers. */
 export const getPersonnages = async () => (await lire<{ personnages: Personnage[] }>('/content')).personnages;
-
-export interface Sauvegarde {
-  id: string;
-  gameId: string;
-  type: 'auto' | 'manuelle';
-  nom: string;
-  resume: { tour: number; lieu: string; pv: number; pvMax: number };
-  majLe: string;
-}
-
-/** Toute la table repart de cette sauvegarde : le serveur renvoie l'état à chacun. */
-export const chargerSauvegarde = (id: string) =>
-  lire(`/saves/${encodeURIComponent(id)}/load`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: '{}',
-  });
 
 export const duree = (secondes: number) => {
   const minutes = Math.round(secondes / 60);

@@ -25,6 +25,7 @@ import type { LienPartie, StatutPartie } from '../../connexion/partie';
 import JoueurCard from '../../composants/Joueurcard';
 import PersonnageCard from '../../composants/Personnagecard';
 import ChatBox from '../../composants/Chatbox';
+import ChoixReprise from '../../composants/ChoixReprise';
 import ModaleInviter from '../../composants/ModaleInviter';
 import RepartitionStats, { BONUS_VIDE } from '../../composants/Repartitionstats';
 import type { Bonus } from '../../composants/Repartitionstats';
@@ -48,7 +49,7 @@ export default function Lobby() {
   const universe = useUniverse();
   const navigate = useNavigate();
   const { id: monId } = useJoueurConnecte();
-  const { joueurs, messages, appliquerLobbyState, ajouterLobbyChat } = useLobby();
+  const { etat, joueurs, messages, appliquerLobbyState, ajouterLobbyChat } = useLobby();
 
   const [game, setGame] = useState<Game | undefined>(undefined);
   const [chargementGame, setChargementGame] = useState(true);
@@ -236,12 +237,15 @@ export default function Lobby() {
   const monPersonnage = personnages.find((p) => p.id === vous?.personnageId);
   const jeSuisPret = Boolean(vous?.pret);
   const nombrePrets = joueurs.filter((joueur) => joueur.pret).length;
-  const placesMax = game.joueursMax;
+  // L'état du lobby fait foi : l'hôte change quand le précédent s'en va.
+  const hote = etat?.hote ?? game.hote;
+  const placesMax = etat?.joueursMax ?? game.joueursMax;
+  const reprise = etat?.reprise ?? null;
   const tousPrets = joueurs.length > 0 && nombrePrets === joueurs.length;
   const assezDeJoueurs = joueurs.length >= MINIMUM_POUR_LANCER;
-  const estHote = monId === game.hote;
+  const estHote = monId === hote;
   const peutLancer = estHote && tousPrets && assezDeJoueurs;
-  const persoManquant = personnages.length > 0 && !monPersonnage;
+  const persoManquant = reprise ? !vous?.place : personnages.length > 0 && !monPersonnage;
 
   // `stats` part avec le statut prêt. Le serveur l'ignore pour l'instant :
   // il restera à la lire dans setLobbyReady (services/game).
@@ -310,37 +314,54 @@ export default function Lobby() {
               </div>
             </div>
 
-            <div className="panneau-briefing__section">
-              <p className="panneau-briefing__sous-titre">Personnage</p>
-              <div className="grille-personnages">
-                {chargementPersonnages ? (
-                  <p className="panneau-briefing__chargement">Chargement des personnages…</p>
-                ) : (
-                  personnages.map((personnage) => (
-                    <PersonnageCard
-                      key={personnage.id}
-                      personnage={personnage}
-                      selectionne={vous?.personnageId === personnage.id}
-                      pris={joueurs.some(
-                        (joueur) => joueur.id !== monId && joueur.personnageId === personnage.id,
-                      )}
-                      verrouille={jeSuisPret}
-                      onSelectionner={() => choisirPerso(personnage)}
-                    />
-                  ))
+            {reprise && (
+              <div className="panneau-briefing__section">
+                <p className="panneau-briefing__reprise">
+                  Reprise de « {reprise.nom} », au tour {reprise.tour}
+                </p>
+                <ChoixReprise
+                  reprise={reprise}
+                  joueurs={joueurs}
+                  monId={monId}
+                  verrouille={jeSuisPret}
+                  onChoisir={(place) => envoyerWs({ type: 'lobby_pick', place })}
+                />
+              </div>
+            )}
+
+            {!reprise && (
+              <div className="panneau-briefing__section">
+                <p className="panneau-briefing__sous-titre">Personnage</p>
+                <div className="grille-personnages">
+                  {chargementPersonnages ? (
+                    <p className="panneau-briefing__chargement">Chargement des personnages…</p>
+                  ) : (
+                    personnages.map((personnage) => (
+                      <PersonnageCard
+                        key={personnage.id}
+                        personnage={personnage}
+                        selectionne={vous?.personnageId === personnage.id}
+                        pris={joueurs.some(
+                          (joueur) => joueur.id !== monId && joueur.personnageId === personnage.id,
+                        )}
+                        verrouille={jeSuisPret}
+                        onSelectionner={() => choisirPerso(personnage)}
+                      />
+                    ))
+                  )}
+                </div>
+                {monPersonnage && (
+                  <div className="fiche-personnage">
+                    <p>{monPersonnage.description}</p>
+                    <p>
+                      <strong>{monPersonnage.capacite.nom}.</strong> {monPersonnage.capacite.description}
+                    </p>
+                  </div>
                 )}
               </div>
-              {monPersonnage && (
-                <div className="fiche-personnage">
-                  <p>{monPersonnage.description}</p>
-                  <p>
-                    <strong>{monPersonnage.capacite.nom}.</strong> {monPersonnage.capacite.description}
-                  </p>
-                </div>
-              )}
-            </div>
+            )}
 
-            {monPersonnage && (
+            {!reprise && monPersonnage && (
               <div className="panneau-briefing__section">
                 <RepartitionStats
                   personnage={monPersonnage}
@@ -369,7 +390,7 @@ export default function Lobby() {
 
             <div className="panneau-joueurs__liste">
               {joueurs.map((joueur) => (
-                <JoueurCard key={joueur.id} joueur={joueur} estHote={joueur.id === game.hote} />
+                <JoueurCard key={joueur.id} joueur={joueur} estHote={joueur.id === hote} />
               ))}
             </div>
 

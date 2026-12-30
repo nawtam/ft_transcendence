@@ -18,7 +18,7 @@ const {
   toPartyState,
   appendCombatLog,
 } = require('../game/gameRegistry');
-const { broadcast, broadcastEach, eachSocket } = require('./rooms');
+const { broadcast, broadcastEach } = require('./rooms');
 const { settleTable, refreshPlayers } = require('./table');
 const { limits } = require('../security/rateLimit');
 const { cleanText, MAX_ACTION } = require('../security/validate');
@@ -38,17 +38,6 @@ function sendFullState(ws, game, userId) {
   safeSend(ws, toPartyState(game));
   const end = toEndState(game);
   if (end) safeSend(ws, end);
-}
-
-/** Après le chargement d'une sauvegarde : tout le monde repart du même état. */
-function broadcastFullState(game) {
-  broadcast(game.gameId, { type: 'game_loaded', gameId: game.gameId });
-  eachSocket(game.gameId, (ws) => {
-    const userId = String(ws.user.sub);
-    // Arrivé après la sauvegarde : il n'est plus dans cette partie.
-    if (isMember(game.gameId, userId)) sendFullState(ws, game, userId);
-    else ws.close(1008, 'Tu ne fais pas partie de cette sauvegarde.');
-  });
 }
 
 async function onMessage(ws, raw) {
@@ -120,7 +109,7 @@ async function onMessage(ws, raw) {
   }
 
   if (type === 'lobby_pick') {
-    const result = setLobbyPick(gameId, userId, data.personnageId, data.points);
+    const result = setLobbyPick(gameId, userId, data.personnageId, data.points, data.place);
     if (!result.ok) {
       safeSend(ws, { type: 'error', text: result.error });
       return;
@@ -304,4 +293,4 @@ async function onMessage(ws, raw) {
   }
 }
 
-module.exports = { onMessage, broadcastFullState };
+module.exports = { onMessage };

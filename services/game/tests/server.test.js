@@ -160,6 +160,16 @@ test('quitter un lobby en sort vraiment, et l’hôte passe la main', async () =
   assert.equal((await call(71, 'GET', `/games/${game.gameId}`)).status, 404, 'un lobby vide disparaît');
 });
 
+test('partie sur invitation : sans mot de passe, on n’entre pas en connaissant le code', async () => {
+  const res = await call(75, 'POST', '/games', { mode: 'cooperatif', maxPlayers: 3, visibilite: 'prive' });
+  assert.equal(res.status, 201);
+  const { gameId } = await res.json();
+  for (const password of [undefined, '', 'null']) {
+    assert.equal((await call(76, 'POST', `/games/${gameId}/join`, { password })).status, 403);
+  }
+  assert.equal((await (await call(76, 'GET', `/games/${gameId}`)).json()).hasPassword, false);
+});
+
 test('un compte ne joue qu’une partie à la fois', async () => {
   const mine = await (await call(80, 'POST', '/games', { mode: 'cooperatif', maxPlayers: 3 })).json();
   const other = await (await call(81, 'POST', '/games', { mode: 'cooperatif', maxPlayers: 3 })).json();
