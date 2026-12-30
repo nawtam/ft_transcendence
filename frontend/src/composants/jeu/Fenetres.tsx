@@ -1,12 +1,9 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
 import {
   STATS,
   carteMedievale,
-  chargerSauvegarde,
   duree,
   effetsDe,
-  listerSauvegardes,
   messageErreur,
 } from '../../connexion/partie';
 import type {
@@ -16,7 +13,6 @@ import type {
   Journal,
   Objet,
   Personnage,
-  Sauvegarde,
   Scene,
 } from '../../connexion/partie';
 import Modale from '../Modale';
@@ -295,10 +291,6 @@ interface FenetreSauvegarderProps {
   nomPropose: string;
   /** Réponse du serveur à la dernière demande, ou null. */
   resultat: { ok: boolean; error?: string } | null;
-  estHote: boolean;
-  gameId: string;
-  /** Partie finie : on peut encore reprendre, plus sauvegarder. */
-  terminee: boolean;
   onSauvegarder: (nom: string) => void;
   onFermer: () => void;
 }
@@ -306,50 +298,18 @@ interface FenetreSauvegarderProps {
 export function FenetreSauvegarder({
   nomPropose,
   resultat,
-  estHote,
-  gameId,
-  terminee,
   onSauvegarder,
   onFermer,
 }: FenetreSauvegarderProps) {
   const [nom, setNom] = useState(nomPropose);
-  const [liste, setListe] = useState<Sauvegarde[]>([]);
-  const [erreur, setErreur] = useState('');
-  const [enCours, setEnCours] = useState(false);
-
-  // Relue après chaque nouvelle sauvegarde.
-  useEffect(() => {
-    if (!estHote) return;
-    let annule = false;
-    listerSauvegardes(gameId)
-      .then((lues) => !annule && setListe(lues))
-      .catch((err) => !annule && setErreur(messageErreur(err)));
-    return () => {
-      annule = true;
-    };
-  }, [estHote, gameId, resultat]);
-
-  const reprendre = async (id: string) => {
-    setErreur('');
-    setEnCours(true);
-    try {
-      await chargerSauvegarde(id);
-      onFermer();
-    } catch (err) {
-      setErreur(messageErreur(err));
-      setEnCours(false);
-    }
-  };
 
   return (
     <Modale titre="Sauvegarder" onFermer={onFermer}>
       <p className="modale__texte">
-        La partie se sauvegarde toute seule à chaque tour.{' '}
-        {estHote
-          ? 'Tu peux aussi garder ce moment précis pour y revenir plus tard.'
-          : 'Seul l’hôte peut garder un moment précis : en équipe, les sauvegardes lui appartiennent.'}
+        Garde ce moment précis : les lieux, les objets et l’état de chaque joueur. La sauvegarde sera dans ta page
+        Sauvegardes.
       </p>
-      {estHote && !terminee && !resultat?.ok && (
+      {!resultat?.ok && (
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -378,38 +338,9 @@ export function FenetreSauvegarder({
       )}
       {resultat?.ok && (
         <p className="modale__texte" role="status">
-          C’est noté. Tu peux y revenir depuis cette fenêtre.
+          C’est noté. Tu pourras y revenir une fois sorti de cette partie.
         </p>
       )}
-      {erreur && (
-        <p className="message-erreur" role="alert">
-          {erreur}
-        </p>
-      )}
-      {liste.length > 0 && (
-        <section className="sauvegardes-partie">
-          <h3>Reprendre cette partie</h3>
-          <ul>
-            {liste.map((s) => (
-              <li key={s.id}>
-                <span>
-                  {s.nom}
-                  <small>
-                    {s.type === 'auto' ? 'Automatique' : 'Manuelle'}, tour {s.resume.tour}, {s.resume.lieu},{' '}
-                    {s.resume.pv}/{s.resume.pvMax} PV
-                  </small>
-                </span>
-                <button type="button" className="bouton" disabled={enCours} onClick={() => reprendre(s.id)}>
-                  Reprendre
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <p className="fenetre-sauver__quitter">
-        <Link to="/">Quitter la partie et revenir à l’accueil</Link>
-      </p>
     </Modale>
   );
 }
@@ -419,14 +350,28 @@ export function EcranFin({
   fin,
   monId,
   onRelire,
-  onReprendre,
+  onQuitter,
 }: {
   fin: FinPartie;
   monId: string | null;
   onRelire: () => void;
-  onReprendre?: () => void;
+  onQuitter: (destination?: string) => Promise<void>;
 }) {
+  const [enDepart, setEnDepart] = useState(false);
+  const [erreur, setErreur] = useState('');
   const gagne = fin.resultat === 'victoire' && (!monId || fin.gagnants.includes(monId));
+
+  const partir = async (destination?: string) => {
+    setErreur('');
+    setEnDepart(true);
+    try {
+      await onQuitter(destination);
+    } catch (err) {
+      setErreur(messageErreur(err));
+      setEnDepart(false);
+    }
+  };
+
   return (
     <div
       className={`ecran-fin ecran-fin--${gagne ? 'victoire' : 'defaite'}`}
@@ -459,10 +404,17 @@ export function EcranFin({
           {fin.quetes.length > 0 && <>. Quêtes accomplies : {fin.quetes.join(', ')}</>}.
         </p>
 
+        {erreur && (
+          <p className="ecran-fin__erreur" role="alert">
+            {erreur}
+          </p>
+        )}
         <div className="ecran-fin__actions">
-          <Link to="/">Retour aux univers</Link>
-          {onReprendre && (
-            <button type="button" onClick={onReprendre}>
+          <button type="button" onClick={() => partir()} disabled={enDepart}>
+            Retour aux univers
+          </button>
+          {fin.resultat === 'defaite' && (
+            <button type="button" onClick={() => partir('/sauvegardes')} disabled={enDepart}>
               Reprendre une sauvegarde
             </button>
           )}

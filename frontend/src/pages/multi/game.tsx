@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { DoorOpen } from 'lucide-react';
 import { Figurine, Illustration, SceneTheatre } from '../../composants/jeu/Dessins';
+import BullePause from '../../composants/jeu/BullePause';
 import {
   EcranFin,
   FenetreObjet,
@@ -12,6 +14,7 @@ import {
   MiniCarte,
 } from '../../composants/jeu/Fenetres';
 import ChatBox from '../../composants/Chatbox';
+import ModaleConfirmation from '../../composants/ModaleConfirmation';
 import { getPersonnages, libelleStatut, messageErreur, ouvrirPartie, traduireJeu } from '../../connexion/partie';
 import type {
   Equipier,
@@ -24,7 +27,7 @@ import type {
   StatutPartie,
 } from '../../connexion/partie';
 import { useJoueurConnecte } from '../../context/JoueurContext';
-import { getGameById } from '../../context/multi/games';
+import { getGameById, quitterPartie } from '../../context/multi/games';
 import { useLobby } from '../../context/multi/lobbyContext';
 import type { LobbyMessage } from '../../context/multi/lobbyContext';
 import { useUniverse } from '../../context/multi/universeContext';
@@ -37,7 +40,7 @@ interface Message extends LobbyMessage {
 }
 
 type Fenetre =
-  { type: 'quetes' | 'fiche' | 'sauver' } | { type: 'compagnon'; id: string } | { type: 'objet'; objet: Objet };
+  { type: 'quetes' | 'fiche' | 'sauver' | 'quitter' } | { type: 'compagnon'; id: string } | { type: 'objet'; objet: Objet };
 
 // La scène reste lisible : au-delà, les figurines se marcheraient dessus.
 const MAX_OBJETS = 3;
@@ -46,6 +49,7 @@ const PREMIERES_IDEES = ['Que dois-je faire ?', 'Je regarde autour de moi', 'Où
 export default function Game() {
   const { gameId } = useParams<{ gameId: string }>();
   const universe = useUniverse();
+  const navigate = useNavigate();
   const { id: monId } = useJoueurConnecte();
   // Chat d'équipe : le même que dans le lobby, la discussion continue pendant la partie.
   const { messages: discussion, appliquerLobbyState, ajouterLobbyChat } = useLobby();
@@ -58,15 +62,17 @@ export default function Game() {
   const [fin, setFin] = useState<FinPartie | null>(null);
   const [finLue, setFinLue] = useState(false);
   const [personnages, setPersonnages] = useState<Personnage[]>([]);
-  const [hote, setHote] = useState<{ id: string; titre: string } | null>(null);
+  const [titre, setTitre] = useState<string>();
   const [fenetre, setFenetre] = useState<Fenetre | null>(null);
+  // Compte les fois où le joueur rappelle la bulle de pause depuis le bandeau.
+  const [rappelPause, setRappelPause] = useState(0);
   const [sauvegarde, setSauvegarde] = useState<{ ok: boolean; error?: string } | null>(null);
   const lienRef = useRef<LienPartie | null>(null);
 
   const ajouter = (auteur: string, texte: string, auteurId?: string) =>
     setMessages((prev) => [...prev, { id: `${Date.now()}-${prev.length}`, auteur, texte, auteurId }]);
 
-  useTitrePage(hote?.titre);
+  useTitrePage(titre);
 
   useEffect(() => {
     let annule = false;
@@ -83,7 +89,7 @@ export default function Game() {
     if (!gameId) return;
     let annule = false;
     getGameById(gameId)
-      .then((partie) => !annule && partie && setHote({ id: String(partie.hote), titre: partie.titre }))
+      .then((partie) => !annule && partie && setTitre(partie.titre))
       .catch((err) => !annule && ajouter('Erreur', messageErreur(err)));
 
     const lien = ouvrirPartie(gameId, {
@@ -108,11 +114,6 @@ export default function Game() {
             return;
           case 'game_end':
             setFin(data);
-            return;
-          case 'game_loaded':
-            setFin(null);
-            setFinLue(false);
-            setIdees(PREMIERES_IDEES);
             return;
           case 'save_result':
             setSauvegarde({ ok: Boolean(data.ok), error: data.error });
@@ -164,14 +165,24 @@ export default function Game() {
     };
   }, [gameId, monId]);
 
-  const estHote = hote?.id === monId;
   const idActif = turn?.currentTurnUserId ? String(turn.currentTurnUserId) : null;
   const monTour = Boolean(monId && idActif === monId);
   const mesPa = monId && turn ? (turn.paByUser[monId] ?? 0) : 0;
   const paActif = idActif && turn ? (turn.paByUser[idActif] ?? 0) : 0;
   const mort = Boolean(etat?.fiche?.mort);
-  const peutAgir = monTour && !turn?.busy && mesPa > 0 && statut === 'connecte' && !fin && !mort;
-  const nomDe = (id: string) => equipe.find((c) => c.id === id)?.personnage ?? 'un aventurier';
+  const pause = fin ? null : (turn?.pause ?? null);
+  const peutAgir = monTour && !turn?.busy && mesPa > 0 && statut === 'connecte' && !fin && !mort && !pause;
+  const nomSauvegarde = `${etat?.fiche?.nom ?? titre ?? 'Partie'}, ${etat?.scene?.name ?? 'en chemin'}`;
+  // Un joueur parti n'est plus dans l'équipe : son pseudo le remplace dans le récit.
+  const nomDe = (id: string, sinon = 'un aventurier') => equipe.find((c) => c.id === id)?.personnage ?? sinon;
+
+  const enPause = Boolean(pause);
+  useEffect(() => {
+    if (!enPause) return;
+    // La bulle prend la main, et une sauvegarde d'avant la pause ne compte pas.
+    setFenetre(null);
+    setSauvegarde(null);
+  }, [enPause]);
 
   const envoyerAction = (texte: string) => {
     if (!peutAgir) return;
@@ -190,7 +201,7 @@ export default function Game() {
   };
 
   const finirTour = () => {
-    if (monTour && !turn?.busy) lienRef.current?.envoyer({ type: 'end_turn' });
+    if (monTour && !turn?.busy && !pause) lienRef.current?.envoyer({ type: 'end_turn' });
   };
 
   const sauvegarder = (nom: string) => {
@@ -198,6 +209,12 @@ export default function Game() {
     if (!lienRef.current?.envoyer({ type: 'save', name: nom })) {
       setSauvegarde({ ok: false, error: 'Connexion perdue : rien n’a été sauvegardé.' });
     }
+  };
+
+  // Libère vraiment la place : le compte peut aussitôt jouer ailleurs.
+  const quitter = async (destination = universe ? `/univers/${universe.id}` : '/') => {
+    if (gameId) await quitterPartie(gameId);
+    navigate(destination);
   };
 
   if (statut === 'refuse') {
@@ -220,17 +237,19 @@ export default function Game() {
   // Avant la première action, le récit s'ouvre sur la description du lieu.
   const recit: LobbyMessage[] =
     messages.length || !scene?.description
-      ? messages.map((m) => (m.auteurId ? { ...m, auteur: m.auteurId === monId ? 'Vous' : nomDe(m.auteurId) } : m))
+      ? messages.map((m) => (m.auteurId ? { ...m, auteur: m.auteurId === monId ? 'Vous' : nomDe(m.auteurId, m.auteur) } : m))
       : [{ id: 'ouverture', auteur: 'MJ', texte: scene.description }];
   const placeholder = fin
     ? 'L’histoire est terminée.'
-    : mort
-      ? 'Votre héros est tombé. Ses compagnons continuent.'
-      : peutAgir
-        ? 'Décrire une action, ou poser une question…'
-        : turn?.busy
-          ? 'Le maître du jeu réfléchit…'
-          : 'En attente de votre tour…';
+    : pause
+      ? 'En pause : il faut être au moins deux pour continuer.'
+      : mort
+        ? 'Votre héros est tombé. Ses compagnons continuent.'
+        : peutAgir
+          ? 'Décrire une action, ou poser une question…'
+          : turn?.busy
+            ? 'Le maître du jeu réfléchit…'
+            : 'En attente de votre tour…';
   const compagnon = fenetre?.type === 'compagnon' ? equipe.find((c) => c.id === fenetre.id) : undefined;
 
   return (
@@ -264,7 +283,7 @@ export default function Game() {
           type="button"
           className="bandeau-tour__fin"
           onClick={finirTour}
-          disabled={!monTour || Boolean(turn?.busy) || Boolean(fin)}
+          disabled={!monTour || Boolean(turn?.busy) || Boolean(fin) || Boolean(pause)}
         >
           Finir mon tour
         </button>
@@ -278,11 +297,21 @@ export default function Game() {
           <button
             type="button"
             onClick={() => {
+              if (pause) return setRappelPause((n) => n + 1);
               setSauvegarde(null);
               setFenetre({ type: 'sauver' });
             }}
+            disabled={Boolean(fin)}
           >
             Sauvegarder
+          </button>
+          <button
+            type="button"
+            className="bandeau-tour__quitter"
+            onClick={() => (pause ? setRappelPause((n) => n + 1) : setFenetre({ type: 'quitter' }))}
+          >
+            <DoorOpen size={17} aria-hidden="true" />
+            Quitter
           </button>
         </nav>
         {statut !== 'connecte' && (
@@ -454,30 +483,31 @@ export default function Game() {
       )}
       {fenetre?.type === 'sauver' && (
         <FenetreSauvegarder
-          nomPropose={`${etat?.fiche?.nom ?? hote?.titre ?? 'Partie'}, ${lieuNom}`}
+          nomPropose={nomSauvegarde}
           resultat={sauvegarde}
-          estHote={estHote}
-          gameId={gameId ?? ''}
-          terminee={Boolean(fin)}
           onSauvegarder={sauvegarder}
           onFermer={() => setFenetre(null)}
         />
       )}
-      {fin && !finLue && (
-        <EcranFin
-          fin={fin}
-          monId={monId}
-          onRelire={() => setFinLue(true)}
-          onReprendre={
-            fin.resultat === 'defaite' && estHote
-              ? () => {
-                  setFinLue(true);
-                  setSauvegarde(null);
-                  setFenetre({ type: 'sauver' });
-                }
-              : undefined
-          }
+      {pause && (
+        <BullePause
+          pause={pause}
+          rappel={rappelPause}
+          nomPropose={nomSauvegarde}
+          resultat={sauvegarde}
+          onSauvegarder={sauvegarder}
+          onQuitter={quitter}
         />
+      )}
+      {fenetre?.type === 'quitter' && !pause && (
+        <ModaleConfirmation titre="Quitter la partie" action="Quitter" onConfirmer={() => quitter()} onFermer={() => setFenetre(null)}>
+          {fin
+            ? 'L’histoire est terminée : il n’y a rien à perdre.'
+            : 'Ton héros attendra ton retour tant qu’il reste un joueur dans la partie.'}
+        </ModaleConfirmation>
+      )}
+      {fin && !finLue && (
+        <EcranFin fin={fin} monId={monId} onRelire={() => setFinLue(true)} onQuitter={quitter} />
       )}
       {fin && finLue && (
         <button type="button" className="page-jeu__fin" onClick={() => setFinLue(false)}>

@@ -53,13 +53,14 @@ function validateNewGame(body) {
   const visibilite = input.visibilite === 'prive' ? 'prive' : 'public';
   let password = null;
   if (visibilite === 'prive') {
+    // Facultatif : sans lui, on n'entre que sur invitation.
     password = typeof input.password === 'string' ? input.password.trim() : '';
-    if (password.length < 4 || password.length > 128) {
+    if (password && (password.length < 4 || password.length > 128)) {
       return { ok: false, error: 'Le mot de passe de la partie doit faire entre 4 et 128 caractères.' };
     }
   }
 
-  return { ok: true, value: { mode, maxPlayers, titre, universeId, visibilite, password } };
+  return { ok: true, value: { mode, maxPlayers, titre, universeId, visibilite, password: password || null } };
 }
 
 /** Forme de l'identifiant seulement : son existence est vérifiée dans la base de contenu. */

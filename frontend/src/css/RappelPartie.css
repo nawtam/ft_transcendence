@@ -1,0 +1,42 @@
+/* Bandeau sous le header : la partie où le compte est encore inscrit. */
+.rappel-partie {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+  padding: 0.65rem 1.5rem;
+  border-bottom: 1px solid var(--gold-30);
+  background: linear-gradient(90deg, var(--gold-10), var(--gold-20), var(--gold-10));
+}
+
+.rappel-partie__icone {
+  flex-shrink: 0;
+  color: var(--color-gold);
+}
+
+.rappel-partie__texte {
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+.rappel-partie__texte strong {
+  color: var(--color-gold-bright);
+  font-weight: 600;
+}
+
+.rappel-partie .bouton {
+  min-height: 34px;
+  padding: 0.3rem 0.9rem;
+}
+
+@media (max-width: 520px) {
+  .rappel-partie__icone {
+    display: none;
+  }
+
+  .rappel-partie__texte {
+    width: 100%;
+    text-align: center;
+  }
+}

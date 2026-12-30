@@ -3,6 +3,8 @@ import { useEffect } from 'react'
 import RequireAuth from './composants/RequireAuth'
 import Header from './composants/Header'
 import Footer from './composants/Footer'
+import RappelPartie from './composants/RappelPartie'
+import Annonces from './composants/Annonces'
 
 import Home from './pages/Home'
 import Connexion from './pages/Connexion'
@@ -16,6 +18,7 @@ import Notifications from './pages/Notifications'
 import Profil from './pages/Profil'
 import DetailPartie from './pages/DetailPartie'
 import Parametres from './pages/Parametres'
+import Sauvegardes from './pages/Sauvegardes'
 import Introuvable from './pages/Introuvable'
 import UniversePage from './pages/multi/universePage'
 import Lobby from './pages/multi/lobby'
@@ -34,6 +37,8 @@ function App() {
   return (
     <>
     {!enJeu && <Header />}
+    <RappelPartie />
+    <Annonces />
     <div className="contenu-app">
     <Routes>
       <Route path="/" element={<Home />} />
@@ -45,7 +50,9 @@ function App() {
       <Route path="/amis" element={<RequireAuth><Amis /></RequireAuth>} />
       <Route path="/messages" element={<RequireAuth><Messages /></RequireAuth>} />
       <Route path="/messages/:pseudo" element={<RequireAuth><Messages /></RequireAuth>} />
+      <Route path="/messages/groupe/:groupeId" element={<RequireAuth><Messages /></RequireAuth>} />
       <Route path="/classement" element={<RequireAuth><Classement /></RequireAuth>} />
+      <Route path="/sauvegardes" element={<RequireAuth><Sauvegardes /></RequireAuth>} />
       <Route path="/notifications" element={<RequireAuth><Notifications /></RequireAuth>} />
       <Route path="/profil" element={<RequireAuth><Profil /></RequireAuth>} />
       <Route path="/profil/:pseudo" element={<RequireAuth><Profil /></RequireAuth>} />

@@ -44,7 +44,7 @@ test('création de partie : valeurs hors limites refusées', () => {
   for (const bad of [
     { mode: '__proto__' }, { ...base, maxPlayers: 1e9 }, { ...base, maxPlayers: 2.5 }, { ...base, titre: { a: 1 } },
     { ...base, titre: 'x'.repeat(61) }, { ...base, universeId: '../../etc' },
-    { ...base, visibilite: 'prive' }, { ...base, visibilite: 'prive', password: 'abc' },
+    { ...base, visibilite: 'prive', password: 'abc' },
   ]) assert.equal(validateNewGame(bad).ok, false, JSON.stringify(bad));
   assert.equal(validateNewGame(null).value.mode, 'solo');
   assert.equal(validatePick({ a: 1 }).ok, false);

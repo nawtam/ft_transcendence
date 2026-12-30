@@ -65,7 +65,7 @@ async function getStats(userId) {
 
 async function getHistory(userId, limit = 30) {
   const { rows } = await pool.query(
-    `SELECT h.game_id, h.game_mode, h.duration_sec, h.played_at, p.character_id, p.character_name, p.result, p.xp_gained,
+    `SELECT h.id, h.game_id, h.game_mode, h.duration_sec, h.played_at, p.character_id, p.character_name, p.result, p.xp_gained,
             (SELECT array_agg(coalesce(pr.username, 'Aventurier') ORDER BY pr.username)
              FROM match_players o LEFT JOIN profiles pr ON pr.user_id = o.user_id
              WHERE o.match_id = h.id AND o.user_id <> $1) AS allies
@@ -74,6 +74,7 @@ async function getHistory(userId, limit = 30) {
     [userId, limit],
   );
   return rows.map((r) => ({
+    id: r.id,
     gameId: r.game_id,
     mode: r.game_mode,
     secondes: r.duration_sec,
@@ -86,4 +87,51 @@ async function getHistory(userId, limit = 30) {
   }));
 }
 
-module.exports = { recordMatch, getStats, getHistory };
+/** Une partie terminée et tous ses joueurs, ou null. */
+async function getMatch(id) {
+  const { rows } = await pool.query(
+    `SELECT h.id, h.game_mode, h.duration_sec, h.played_at, p.user_id, p.character_id, p.character_name, p.result, p.xp_gained,
+            coalesce(pr.username, 'Aventurier') AS username
+     FROM match_history h JOIN match_players p ON p.match_id = h.id LEFT JOIN profiles pr ON pr.user_id = p.user_id
+     WHERE h.id = $1 ORDER BY p.xp_gained DESC, username`,
+    [id],
+  );
+  if (!rows.length) return null;
+  const [first] = rows;
+  return {
+    id: first.id,
+    mode: first.game_mode,
+    secondes: first.duration_sec,
+    date: first.played_at,
+    joueurs: rows.map((r) => ({
+      id: r.user_id,
+      pseudo: r.username,
+      personnageId: r.character_id,
+      personnage: r.character_name,
+      resultat: r.result === 'victory' ? 'victoire' : 'defaite',
+      xp: r.xp_gained,
+    })),
+  };
+}
+
+/**
+ * Les cent premiers, par victoires puis par taux de victoire. Le demandeur et ses amis
+ * y figurent toujours, à leur vrai rang ; les autres comptes sans partie restent invisibles.
+ */
+async function getLeaderboard(userId, friendIds, limit = 100) {
+  const { rows } = await pool.query(
+    `SELECT * FROM (
+       SELECT p.user_id AS id, p.username AS pseudo, coalesce(s.games_played, 0) AS parties, coalesce(s.victories, 0) AS victoires,
+              coalesce(s.defeats, 0) AS defaites, coalesce(s.total_xp, 0) AS xp,
+              row_number() OVER (ORDER BY coalesce(s.victories, 0) DESC, coalesce(s.victories::float / nullif(s.games_played, 0), 0) DESC,
+                                          coalesce(s.total_xp, 0) DESC, lower(p.username))::int AS rang
+       FROM profiles p LEFT JOIN player_stat s USING (user_id)
+       WHERE s.games_played > 0 OR p.user_id = ANY($1)
+     ) classement
+     WHERE rang <= $2 OR id = ANY($1) ORDER BY rang`,
+    [[userId, ...friendIds], limit],
+  );
+  return rows.map(({ xp, ...r }) => ({ ...r, niveau: levelOf(xp) }));
+}
+
+module.exports = { recordMatch, getStats, getHistory, getMatch, getLeaderboard };

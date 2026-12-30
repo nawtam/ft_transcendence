@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, ChevronDown, Globe, LogOut, Mail, Settings, Trophy, UserRound, Users } from 'lucide-react';
+import { Bell, ChevronDown, Globe, LogOut, Mail, Save, Settings, Trophy, UserRound, Users } from 'lucide-react';
 import { useJoueur } from '../context/JoueurContext';
 import type { Joueur } from '../context/JoueurContext';
 import { useSocial } from '../context/SocialContext';
 import Avatar from './Avatar';
+import LigneMessage from './LigneMessage';
 import NotificationLigne from './NotificationLigne';
+import { useNouvelles } from '../utils/useNouvelles';
 import '../css/Header.css';
 
 export default function Header() {
@@ -23,9 +25,7 @@ export default function Header() {
 }
 
 function NavigationConnectee({ joueur }: { joueur: Joueur }) {
-  const { demandes, messagesNonLus } = useSocial();
   const { pathname } = useLocation();
-  const demandesRecues = demandes.filter((d) => d.sens === 'recue').length;
 
   return (
     <>
@@ -33,14 +33,11 @@ function NavigationConnectee({ joueur }: { joueur: Joueur }) {
         <LienNavigation to="/" icone={<Globe />} actif={pathname === '/' || pathname.startsWith('/univers')}>
           Univers
         </LienNavigation>
-        <LienNavigation to="/amis" icone={<Users />} compte={demandesRecues}>
-          Amis
-        </LienNavigation>
-        <LienNavigation to="/messages" icone={<Mail />} compte={messagesNonLus}>
-          Messages
-        </LienNavigation>
         <LienNavigation to="/classement" icone={<Trophy />}>
           Classement
+        </LienNavigation>
+        <LienNavigation to="/sauvegardes" icone={<Save />}>
+          Sauvegardes
         </LienNavigation>
       </nav>
       <div className="header-right">
@@ -54,12 +51,11 @@ function NavigationConnectee({ joueur }: { joueur: Joueur }) {
 interface LienNavigationProps {
   to: string;
   icone: ReactNode;
-  compte?: number;
   actif?: boolean;
   children: string;
 }
 
-function LienNavigation({ to, icone, compte = 0, actif, children }: LienNavigationProps) {
+function LienNavigation({ to, icone, actif, children }: LienNavigationProps) {
   return (
     <NavLink
       to={to}
@@ -68,10 +64,7 @@ function LienNavigation({ to, icone, compte = 0, actif, children }: LienNavigati
         `navigation__lien ${(actif ?? isActive) ? 'navigation__lien--actif' : ''}`
       }
     >
-      <span className="navigation__icone">
-        {icone}
-        {compte > 0 && <span className="compteur">{compte}</span>}
-      </span>
+      <span className="navigation__icone">{icone}</span>
       {children}
     </NavLink>
   );
@@ -106,30 +99,40 @@ function useMenu(ref: RefObject<HTMLDivElement | null>) {
 function MenuNotifications() {
   const ref = useRef<HTMLDivElement>(null);
   const [ouvert, setOuvert] = useMenu(ref);
-  const { notifications, notificationsNonLues } = useSocial();
+  const { conversations, notifications, notificationsNonLues } = useSocial();
+  const nouvelles = useNouvelles(ouvert);
+  // Une conversation compte une fois, quel que soit le nombre de messages.
+  const aLire = conversations.filter((c) => c.nonLus > 0);
+  const total = notificationsNonLues + aLire.length;
 
   return (
     <div className="menu" ref={ref}>
       <button
         type="button"
         className="menu__cloche"
-        aria-label={
-          notificationsNonLues > 0 ? `Notifications, ${notificationsNonLues} non lues` : 'Notifications'
-        }
+        aria-label={total > 0 ? `Notifications, ${total} non lues` : 'Notifications'}
         aria-expanded={ouvert}
         onClick={() => setOuvert(!ouvert)}
       >
         <Bell size={20} />
-        {notificationsNonLues > 0 && <span className="compteur">{notificationsNonLues}</span>}
+        {total > 0 && <span className="compteur">{total}</span>}
       </button>
       {ouvert && (
         <div className="dropdown-menu dropdown-menu--notifications">
-          {notifications.length === 0 ? (
+          {notifications.length + aLire.length === 0 ? (
             <p className="etat-vide">Aucune notification pour le moment.</p>
           ) : (
             <ul className="notifications-apercu">
-              {notifications.slice(0, 4).map((n) => (
-                <NotificationLigne key={n.id} notification={n} onNaviguer={() => setOuvert(false)} />
+              {aLire.slice(0, 3).map((c) => (
+                <LigneMessage key={c.id} conversation={c} onNaviguer={() => setOuvert(false)} />
+              ))}
+              {notifications.slice(0, 5).map((n) => (
+                <NotificationLigne
+                  key={n.id}
+                  notification={n}
+                  nouvelle={nouvelles.has(n.id)}
+                  onNaviguer={() => setOuvert(false)}
+                />
               ))}
             </ul>
           )}
@@ -146,6 +149,8 @@ function MenuJoueur({ joueur }: { joueur: Joueur }) {
   const ref = useRef<HTMLDivElement>(null);
   const [ouvert, setOuvert] = useMenu(ref);
   const { deconnecter } = useJoueur();
+  const { demandes, messagesNonLus } = useSocial();
+  const demandesRecues = demandes.filter((d) => d.sens === 'recue').length;
   const navigate = useNavigate();
 
   const quitter = async () => {
@@ -175,6 +180,16 @@ function MenuJoueur({ joueur }: { joueur: Joueur }) {
           <Link to="/profil" className="dropdown-item" onClick={() => setOuvert(false)}>
             <UserRound size={16} />
             Mon profil
+          </Link>
+          <Link to="/amis" className="dropdown-item" onClick={() => setOuvert(false)}>
+            <Users size={16} />
+            Amis
+            {demandesRecues > 0 && <span className="compteur">{demandesRecues}</span>}
+          </Link>
+          <Link to="/messages" className="dropdown-item" onClick={() => setOuvert(false)}>
+            <Mail size={16} />
+            Messages
+            {messagesNonLus > 0 && <span className="compteur">{messagesNonLus}</span>}
           </Link>
           <Link to="/parametres" className="dropdown-item" onClick={() => setOuvert(false)}>
             <Settings size={16} />

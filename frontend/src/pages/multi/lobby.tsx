@@ -1,9 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, Copy, RotateCw, UserPlus } from 'lucide-react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, Check, Copy, DoorOpen, Globe, LockKeyhole, Settings2, UserPlus } from 'lucide-react';
 import { useUniverse } from '../../context/multi/universeContext';
-import { getGameById, modeLabels, modeDescriptions } from '../../context/multi/games';
+import {
+  cheminPartie,
+  getGameById,
+  modeLabels,
+  modeDescriptions,
+  quitterPartie,
+  rejoindrePartie,
+  visibilites,
+} from '../../context/multi/games';
 import type { Game } from '../../context/multi/games';
 import { getPersonnagesByUniverse } from '../../context/multi/Personnages';
 import type { Personnage } from '../../context/multi/Personnages';
@@ -11,19 +19,30 @@ import { getObjectif } from '../../context/multi/objectifs';
 import type { Objectif } from '../../context/multi/objectifs';
 import { useLobby } from '../../context/multi/lobbyContext';
 import type { LobbyStatePayload } from '../../context/multi/lobbyContext';
-import { ensureMoi } from '../../context/authSession';
 import { useJoueurConnecte } from '../../context/JoueurContext';
 import { traduireErreur } from '../../back/client';
+import { libelleStatut, messageErreur, ouvrirPartie } from '../../connexion/partie';
+import type { LienPartie, StatutPartie } from '../../connexion/partie';
 import JoueurCard from '../../composants/Joueurcard';
 import PersonnageCard from '../../composants/Personnagecard';
 import ChatBox from '../../composants/Chatbox';
+import ChoixReprise from '../../composants/ChoixReprise';
 import ModaleInviter from '../../composants/ModaleInviter';
+import ModaleParametresLobby from '../../composants/ModaleParametresLobby';
 import RepartitionStats, { BONUS_VIDE } from '../../composants/Repartitionstats';
 import type { Bonus } from '../../composants/Repartitionstats';
 import { useTitrePage } from '../../utils/useTitrePage';
 import '../../css/multi/lobby.css';
 
-type StatutLobby = 'connexion' | 'connecte' | 'deconnecte';
+// Pourquoi le serveur nous a fait sortir du lobby.
+type Sortie = 'quitte' | 'absent' | 'exclu' | 'refuse';
+
+const TEXTES_SORTIE: Record<Sortie, string> = {
+  quitte: 'Tu as quitté ce lobby.',
+  absent: 'Tu étais absent depuis trop longtemps : ta place a été libérée.',
+  exclu: 'L’hôte t’a exclu de ce lobby.',
+  refuse: 'Tu ne fais pas partie de ce lobby.',
+};
 
 const MINIMUM_POUR_LANCER = 2;
 
@@ -31,17 +50,22 @@ export default function Lobby() {
   const { gameId } = useParams<{ gameId: string }>();
   const universe = useUniverse();
   const navigate = useNavigate();
+  // Change à chaque arrivée, même à la même adresse : invité à revenir, on se reconnecte.
+  const { key: arrivee } = useLocation();
   const { id: monId } = useJoueurConnecte();
-  const { joueurs, messages, appliquerLobbyState, ajouterLobbyChat } = useLobby();
+  const { etat, joueurs, messages, appliquerLobbyState, ajouterLobbyChat } = useLobby();
 
   const [game, setGame] = useState<Game | undefined>(undefined);
   const [chargementGame, setChargementGame] = useState(true);
-  const [statut, setStatut] = useState<StatutLobby>('connexion');
+  const [statut, setStatut] = useState<StatutPartie>('connexion');
+  const [sortie, setSortie] = useState<Sortie | null>(null);
+  const [enDepart, setEnDepart] = useState(false);
   const [erreur, setErreur] = useState('');
-  // Incrémenté pour relancer la connexion après une coupure.
+  // Incrémenté pour rouvrir la connexion après être revenu dans le lobby.
   const [tentative, setTentative] = useState(0);
   const [modaleInviterOuverte, setModaleInviterOuverte] = useState(false);
-  const wsRef = useRef<WebSocket | null>(null);
+  const [parametresOuverts, setParametresOuverts] = useState(false);
+  const lienRef = useRef<LienPartie | null>(null);
 
   const [personnages, setPersonnages] = useState<Personnage[]>([]);
   const [chargementPersonnages, setChargementPersonnages] = useState(true);
@@ -70,48 +94,28 @@ export default function Lobby() {
 
   useEffect(() => {
     if (!gameId) return;
-    let annule = false;
-    let ws: WebSocket | null = null;
+    setSortie(null);
 
     const allerEnJeu = (universeId: string | null | undefined) =>
-      navigate(`/univers/${universeId || universe?.id}/partie/${gameId}/jouer`, { replace: true });
+      navigate(cheminPartie({ gameId, universeId: universeId || universe?.id, demarree: true }), { replace: true });
 
-    const connecter = async () => {
-      setStatut('connexion');
-      // Le WebSocket lit le cookie de session : on s'assure qu'il est encore valable.
-      const moi = await ensureMoi();
-      if (annule) return;
-      if (!moi) {
-        setStatut('deconnecte');
-        setErreur('Ta session a expiré. Reconnecte-toi.');
-        return;
-      }
-
-      const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
-      ws = new WebSocket(
-        `${proto}://${window.location.host}/api/game?gameId=${encodeURIComponent(gameId)}`,
-      );
-      wsRef.current = ws;
-
-      ws.onopen = () => {
-        setStatut('connecte');
+    const lien = ouvrirPartie(gameId, {
+      surStatut: (nouveau) => {
+        setStatut(nouveau);
+        // Refus sans explication : on n'était pas inscrit en arrivant.
+        if (nouveau === 'refuse') setSortie((raison) => raison ?? 'refuse');
+      },
+      surOuverture: (envoyer) => {
         setErreur('');
-        ws?.send(JSON.stringify({ type: 'lobby_sync' }));
-      };
-      ws.onclose = () => {
-        if (!annule) setStatut('deconnecte');
-      };
-
-      ws.onmessage = (event) => {
-        let data;
-        try {
-          data = JSON.parse(String(event.data));
-        } catch {
-          return;
-        }
+        envoyer({ type: 'lobby_sync' });
+      },
+      surMessage: (data) => {
         switch (data.type) {
           case 'error':
             setErreur(traduireErreur(data.text));
+            break;
+          case 'lobby_left':
+            setSortie(data.raison in TEXTES_SORTIE ? data.raison : 'quitte');
             break;
           case 'lobby_state':
             // Partie déjà lancée (retour après une déconnexion) : on rejoint le jeu.
@@ -125,30 +129,32 @@ export default function Lobby() {
             allerEnJeu(data.universeId);
             break;
         }
-      };
-    };
-
-    connecter();
+      },
+    });
+    lienRef.current = lien;
 
     return () => {
-      annule = true;
-      ws?.close();
-      wsRef.current = null;
+      lien.fermer();
+      lienRef.current = null;
     };
     // appliquerLobbyState / ajouterLobbyChat ne lisent que leurs arguments.
-  }, [gameId, monId, tentative]);
+  }, [gameId, monId, tentative, arrivee]);
 
   useEffect(() => {
     if (!universe) return;
     let annule = false;
     setChargementPersonnages(true);
 
-    getPersonnagesByUniverse(universe.id).then((liste) => {
-      if (!annule) {
+    getPersonnagesByUniverse(universe.id)
+      .catch((err) => {
+        if (!annule) setErreur(messageErreur(err));
+        return [];
+      })
+      .then((liste) => {
+        if (annule) return;
         setPersonnages(liste);
         setChargementPersonnages(false);
-      }
-    });
+      });
 
     return () => {
       annule = true;
@@ -168,13 +174,33 @@ export default function Lobby() {
   }, [universe, mode]);
 
   const envoyerWs = (payload: object) => {
-    const ws = wsRef.current;
-    if (!ws || ws.readyState !== WebSocket.OPEN) {
-      setErreur("Tu n'es plus connecté au lobby.");
-      return;
-    }
     setErreur('');
-    ws.send(JSON.stringify(payload));
+    if (!lienRef.current?.envoyer(payload)) setErreur("Tu n'es plus connecté au lobby.");
+  };
+
+  // Prévient le serveur avant de changer de page : la place est libérée tout de suite.
+  const quitter = async () => {
+    if (!gameId) return;
+    setErreur('');
+    setEnDepart(true);
+    try {
+      await quitterPartie(gameId);
+      navigate(`/univers/${universe?.id ?? ''}`);
+    } catch (err) {
+      setErreur(messageErreur(err));
+      setEnDepart(false);
+    }
+  };
+
+  const revenir = async () => {
+    if (!gameId) return;
+    setErreur('');
+    try {
+      await rejoindrePartie(gameId, { universeId: universe?.id });
+      setTentative((n) => n + 1);
+    } catch (err) {
+      setErreur(messageErreur(err));
+    }
   };
 
   if (chargementGame) {
@@ -193,33 +219,56 @@ export default function Lobby() {
     );
   }
 
+  if (sortie && !enDepart) {
+    return (
+      <main className="page-contenu etat-vide">
+        <p>{TEXTES_SORTIE[sortie]}</p>
+        {erreur && (
+          <p className="message-erreur" role="alert">
+            {erreur}
+          </p>
+        )}
+        <p className="page-lobby__sortie">
+          {sortie !== 'exclu' && (
+            <button type="button" className="bouton bouton--plein" onClick={revenir}>
+              Rejoindre le lobby
+            </button>
+          )}
+          <Link to={`/univers/${universe.id}`} className="bouton">
+            Voir les autres parties
+          </Link>
+        </p>
+      </main>
+    );
+  }
+
   const vous = joueurs.find((joueur) => joueur.id === monId);
   const monPersonnage = personnages.find((p) => p.id === vous?.personnageId);
   const jeSuisPret = Boolean(vous?.pret);
   const nombrePrets = joueurs.filter((joueur) => joueur.pret).length;
-  const placesMax = game.joueursMax;
+  // L'état du lobby fait foi : l'hôte change quand le précédent s'en va.
+  const hote = etat?.hote ?? game.hote;
+  const placesMax = etat?.joueursMax ?? game.joueursMax;
+  const visibilite = etat?.visibilite ?? game.visibilite;
+  const reprise = etat?.reprise ?? null;
   const tousPrets = joueurs.length > 0 && nombrePrets === joueurs.length;
   const assezDeJoueurs = joueurs.length >= MINIMUM_POUR_LANCER;
-  const estHote = monId === game.hote;
+  const estHote = monId === hote;
   const peutLancer = estHote && tousPrets && assezDeJoueurs;
-  const persoManquant = personnages.length > 0 && !monPersonnage;
+  const persoManquant = reprise ? !vous?.place : personnages.length > 0 && !monPersonnage;
 
-  // `stats` part avec le statut prêt. Le serveur l'ignore pour l'instant :
-  // il restera à la lire dans setLobbyReady (services/game).
+  // Les points répartis partent juste avant le statut prêt, qui les fige.
   const basculerMonStatut = () => {
-    const stats = monPersonnage && {
-      force: monPersonnage.statsDeBase.force + bonus.force,
-      agilite: monPersonnage.statsDeBase.agilite + bonus.agilite,
-      intelligence: monPersonnage.statsDeBase.intelligence + bonus.intelligence,
-      charisme: monPersonnage.statsDeBase.charisme + bonus.charisme,
-    };
-    envoyerWs({ type: 'lobby_ready', ready: !jeSuisPret, stats });
+    if (!jeSuisPret && !reprise && monPersonnage) {
+      envoyerWs({ type: 'lobby_pick', personnageId: monPersonnage.id, points: bonus });
+    }
+    envoyerWs({ type: 'lobby_ready', ready: !jeSuisPret });
   };
 
   const choisirPerso = (personnage: Personnage) => {
     if (personnage.id === vous?.personnageId) return;
     setBonus(BONUS_VIDE);
-    envoyerWs({ type: 'lobby_pick', personnageId: personnage.id, classe: personnage.classe });
+    envoyerWs({ type: 'lobby_pick', personnageId: personnage.id });
   };
 
   let labelLancer = 'Lancer la partie';
@@ -232,24 +281,20 @@ export default function Lobby() {
       style={{ '--image-fond': `url(${universe.cover})` } as CSSProperties}
     >
       <div className="page-lobby__contenu">
-        <Link to={`/univers/${universe.id}`} className="lien-retour">
-          <ArrowLeft size={15} />
+        <button type="button" className="bouton-quitter" onClick={quitter} disabled={enDepart}>
+          <DoorOpen size={20} aria-hidden="true" />
           Quitter le lobby
-        </Link>
+        </button>
 
         <header className="page-lobby__entete">
           <h1 className="page-lobby__titre-univers">{universe.nom}</h1>
           <p className="page-lobby__ambiance">« {universe.ambiance} »</p>
         </header>
 
-        {statut === 'deconnecte' && (
-          <div className="page-lobby__coupure" role="status">
-            <span>La connexion au lobby est coupée.</span>
-            <button type="button" className="bouton" onClick={() => setTentative((n) => n + 1)}>
-              <RotateCw size={15} />
-              Se reconnecter
-            </button>
-          </div>
+        {(statut === 'reconnexion' || statut === 'session-expiree') && (
+          <p className="page-lobby__coupure" role="status">
+            {libelleStatut[statut]}
+          </p>
         )}
 
         <div className="page-lobby__grille">
@@ -275,41 +320,58 @@ export default function Lobby() {
               </div>
             </div>
 
-            <div className="panneau-briefing__section">
-              <p className="panneau-briefing__sous-titre">Personnage</p>
-              <div className="grille-personnages">
-                {chargementPersonnages ? (
-                  <p className="panneau-briefing__chargement">Chargement des personnages…</p>
-                ) : (
-                  personnages.map((personnage) => (
-                    <PersonnageCard
-                      key={personnage.id}
-                      personnage={personnage}
-                      selectionne={vous?.personnageId === personnage.id}
-                      pris={joueurs.some(
-                        (joueur) => joueur.id !== monId && joueur.personnageId === personnage.id,
-                      )}
-                      verrouille={jeSuisPret}
-                      onSelectionner={() => choisirPerso(personnage)}
-                    />
-                  ))
+            {reprise && (
+              <div className="panneau-briefing__section">
+                <p className="panneau-briefing__reprise">
+                  Reprise de « {reprise.nom} », au tour {reprise.tour}
+                </p>
+                <ChoixReprise
+                  reprise={reprise}
+                  joueurs={joueurs}
+                  monId={monId}
+                  verrouille={jeSuisPret}
+                  onChoisir={(place) => envoyerWs({ type: 'lobby_pick', place })}
+                />
+              </div>
+            )}
+
+            {!reprise && (
+              <div className="panneau-briefing__section">
+                <p className="panneau-briefing__sous-titre">Personnage</p>
+                <div className="grille-personnages">
+                  {chargementPersonnages ? (
+                    <p className="panneau-briefing__chargement">Chargement des personnages…</p>
+                  ) : (
+                    personnages.map((personnage) => (
+                      <PersonnageCard
+                        key={personnage.id}
+                        personnage={personnage}
+                        selectionne={vous?.personnageId === personnage.id}
+                        pris={joueurs.some(
+                          (joueur) => joueur.id !== monId && joueur.personnageId === personnage.id,
+                        )}
+                        verrouille={jeSuisPret}
+                        onSelectionner={() => choisirPerso(personnage)}
+                      />
+                    ))
+                  )}
+                </div>
+                {monPersonnage && (
+                  <div className="fiche-personnage">
+                    <p>{monPersonnage.description}</p>
+                    <p>
+                      <strong>{monPersonnage.capacite.nom}.</strong> {monPersonnage.capacite.description}
+                    </p>
+                  </div>
                 )}
               </div>
-              {monPersonnage && (
-                <div className="fiche-personnage">
-                  <p>{monPersonnage.description}</p>
-                  <p>
-                    <strong>{monPersonnage.capacite.nom}.</strong> {monPersonnage.capacite.description}
-                  </p>
-                </div>
-              )}
-            </div>
+            )}
 
-            {monPersonnage && (
+            {!reprise && monPersonnage && (
               <div className="panneau-briefing__section">
                 <RepartitionStats
                   personnage={monPersonnage}
-                  bonus={bonus}
+                  bonus={jeSuisPret ? { ...BONUS_VIDE, ...vous?.points } : bonus}
                   onChanger={setBonus}
                   verrouille={jeSuisPret}
                 />
@@ -325,6 +387,19 @@ export default function Lobby() {
               </span>
             </div>
 
+            <div className="panneau-joueurs__acces">
+              <span>
+                {visibilite === 'public' ? <Globe size={15} /> : <LockKeyhole size={15} />}
+                {visibilites[visibilite].nom}
+              </span>
+              {estHote && (
+                <button type="button" className="bouton" onClick={() => setParametresOuverts(true)}>
+                  <Settings2 size={15} />
+                  Paramètres
+                </button>
+              )}
+            </div>
+
             <div className="panneau-joueurs__barre">
               <div
                 className="panneau-joueurs__progression"
@@ -334,7 +409,16 @@ export default function Lobby() {
 
             <div className="panneau-joueurs__liste">
               {joueurs.map((joueur) => (
-                <JoueurCard key={joueur.id} joueur={joueur} estHote={joueur.id === game.hote} />
+                <JoueurCard
+                  key={joueur.id}
+                  joueur={joueur}
+                  personnage={
+                    reprise
+                      ? reprise.places.find((place) => place.id === joueur.place)?.personnage
+                      : personnages.find((p) => p.id === joueur.personnageId)?.nom
+                  }
+                  estHote={joueur.id === hote}
+                />
               ))}
             </div>
 
@@ -386,8 +470,21 @@ export default function Lobby() {
         </div>
       </div>
 
+      {parametresOuverts && estHote && (
+        <ModaleParametresLobby
+          visibilite={visibilite}
+          invites={joueurs.filter((joueur) => joueur.id !== monId)}
+          onVisibilite={(choix) => envoyerWs({ type: 'lobby_visibilite', visibilite: choix })}
+          onExclure={(userId) => envoyerWs({ type: 'lobby_kick', userId })}
+          onFermer={() => setParametresOuverts(false)}
+        />
+      )}
       {modaleInviterOuverte && (
-        <ModaleInviter gameId={game.gameId} onFermer={() => setModaleInviterOuverte(false)} />
+        <ModaleInviter
+          gameId={game.gameId}
+          presents={joueurs.map((joueur) => joueur.id)}
+          onFermer={() => setModaleInviterOuverte(false)}
+        />
       )}
     </main>
   );

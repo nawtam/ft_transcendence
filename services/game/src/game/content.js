@@ -118,6 +118,7 @@ function publicCharacters() {
     description: c.description,
     histoire: c.lore_background,
     stats: c.base_stats,
+    statMax: c.stat_max || 10,
     capacite: { nom: c.special_ability.name, description: c.special_ability.description, delai: c.special_ability.cooldown },
     asset: c.asset,
   }));

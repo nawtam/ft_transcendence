@@ -1,6 +1,7 @@
 import type { Preferences, Titre } from './types';
 import { PasEncoreBranche } from './client';
-import { etatMoi, nomTitre, succes, titres } from './donneesFictives';
+import { etatMoi, nomTitre, titres } from './donneesFictives';
+import { getProfil, getSucces } from './joueurs';
 
 
 // GET /api/auth/me/title
@@ -9,13 +10,15 @@ export async function getMonTitre(): Promise<string> {
 }
 
 // GET /api/auth/me/titles
-export async function getTitres(): Promise<Titre[]> {
+export async function getTitres(pseudo: string): Promise<Titre[]> {
+  const profil = await getProfil(pseudo);
+  const succes = profil ? getSucces(profil) : [];
   return titres.map(({ id, nom, succesId }) => {
     const requis = succes.find((s) => s.id === succesId);
     return {
       id,
       nom,
-      debloque: !succesId || etatMoi.succes.includes(succesId),
+      debloque: !succesId || Boolean(requis?.debloque),
       condition: requis ? requis.description : 'Offert à tous les joueurs.',
     };
   });

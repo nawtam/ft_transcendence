@@ -33,6 +33,13 @@ const seen = (userId) => pool.query('UPDATE profiles SET last_seen = now() WHERE
 const getProfile = (userId) => one(`SELECT ${CARD} FROM profiles p LEFT JOIN player_stat s USING (user_id) WHERE p.user_id = $1`, [userId]);
 const setAvatar = (userId, avatar) => did('UPDATE profiles SET avatar = $2 WHERE user_id = $1', [userId, avatar]);
 
+/** Le compte qui porte ce pseudo aujourd'hui, sans tenir compte des majuscules. */
+const findByName = (username) => one(
+  `SELECT ${CARD} FROM profiles p LEFT JOIN player_stat s USING (user_id)
+   WHERE lower(p.username) = lower($1) ORDER BY p.username = $1 DESC, p.last_seen DESC LIMIT 1`,
+  [username],
+);
+
 /** Recherche par début de pseudo. Ceux qui ont bloqué le demandeur n'apparaissent pas. */
 const searchPlayers = (userId, prefix) => all(
   `SELECT ${CARD} FROM profiles p LEFT JOIN player_stat s USING (user_id)
@@ -45,7 +52,7 @@ const searchPlayers = (userId, prefix) => all(
 // --- Amis ----------------------------------------------------------------------
 
 const listRelations = (userId) => all(
-  `SELECT ${CARD}, f.status, f.requested_by, p.last_seen AS vu
+  `SELECT ${CARD}, f.status, f.requested_by, f.created_at AS date, p.last_seen AS vu
    FROM friendships f
    JOIN profiles p ON p.user_id = CASE WHEN f.user_a = $1 THEN f.user_b ELSE f.user_a END
    LEFT JOIN player_stat s ON s.user_id = p.user_id
@@ -62,16 +69,16 @@ const areFriends = async (a, b) => Boolean(await one("SELECT 1 FROM friendships 
 const isBlocked = async (a, b) => Boolean(await one('SELECT 1 FROM blocks WHERE (user_id = $1 AND blocked_id = $2) OR (user_id = $2 AND blocked_id = $1)', [a, b]));
 const listBlocked = (userId) => all(`SELECT ${CARD} FROM blocks b JOIN profiles p ON p.user_id = b.blocked_id LEFT JOIN player_stat s ON s.user_id = p.user_id WHERE b.user_id = $1 ORDER BY lower(p.username)`, [userId]);
 
-/** 'demande', ou 'amis' si l'autre avait déjà demandé. */
+/** 'demande', ou 'amis' si l'autre avait déjà demandé. null : la demande était déjà là. */
 async function requestFriend(from, to) {
   const row = await one(
     `INSERT INTO friendships (user_a, user_b, requested_by, status) VALUES ($1, $2, $3, 'demande')
      ON CONFLICT (user_a, user_b) DO UPDATE
-       SET status = CASE WHEN friendships.requested_by <> $3 THEN 'amis' ELSE friendships.status END
+       SET status = 'amis' WHERE friendships.status = 'demande' AND friendships.requested_by <> $3
      RETURNING status`,
     [...pair(from, to), from],
   );
-  return row.status;
+  return row?.status ?? null;
 }
 
 /** Seul celui qui a reçu la demande peut l'accepter. */
@@ -85,6 +92,7 @@ async function block(userId, other) {
   await pool.query('INSERT INTO blocks (user_id, blocked_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [userId, other]);
   await removeFriend(userId, other);
   await pool.query('DELETE FROM game_invitations WHERE (from_user = $1 AND to_user = $2) OR (from_user = $2 AND to_user = $1)', [userId, other]);
+  await pool.query('DELETE FROM notifications WHERE (from_user = $1 AND user_id = $2) OR (from_user = $2 AND user_id = $1)', [userId, other]);
 }
 const unblock = (userId, other) => did('DELETE FROM blocks WHERE user_id = $1 AND blocked_id = $2', [userId, other]);
 
@@ -131,24 +139,29 @@ async function membersFor(userId, id) {
 const blockersOf = async (author, ids) => (await all('SELECT user_id FROM blocks WHERE blocked_id = $1 AND user_id = ANY($2)', [author, ids])).map((r) => r.user_id);
 
 async function addMessage(conversationId, author, body) {
-  const row = await one('INSERT INTO messages (conversation_id, author_id, body) VALUES ($1, $2, $3) RETURNING id, created_at', [conversationId, author, body]);
+  const row = await one(
+    `INSERT INTO messages (conversation_id, author_id, body) VALUES ($1, $2, $3)
+     RETURNING id, created_at, (SELECT username FROM profiles WHERE user_id = $2) AS username`,
+    [conversationId, author, body],
+  );
   await pool.query('UPDATE conversations SET last_message_at = now() WHERE id = $1', [conversationId]);
   await markRead(author, conversationId, row.id);
-  return { id: Number(row.id), auteurId: author, texte: body, date: row.created_at };
+  return { id: Number(row.id), auteurId: author, auteur: row.username, texte: body, date: row.created_at };
 }
 
 /** Page d'historique, du plus ancien au plus récent. La jointure garantit que le lecteur est membre. */
 async function listMessages(userId, conversationId, before) {
   if (!UUID.test(conversationId)) return [];
   const rows = await all(
-    `SELECT x.id, x.author_id, x.body, x.created_at FROM messages x
+    `SELECT x.id, x.author_id, p.username, x.body, x.created_at FROM messages x
      JOIN conversation_members m ON m.conversation_id = x.conversation_id AND m.user_id = $1
+     LEFT JOIN profiles p ON p.user_id = x.author_id
      WHERE x.conversation_id = $2 AND ($3::bigint IS NULL OR x.id < $3)
        AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.user_id = $1 AND b.blocked_id = x.author_id)
      ORDER BY x.id DESC LIMIT ${PAGE}`,
     [userId, conversationId, before],
   );
-  return rows.reverse().map((r) => ({ id: Number(r.id), auteurId: r.author_id, texte: r.body, date: r.created_at }));
+  return rows.reverse().map((r) => ({ id: Number(r.id), auteurId: r.author_id, auteur: r.username, texte: r.body, date: r.created_at }));
 }
 
 const markRead = (userId, conversationId, lastId) => pool.query(
@@ -179,9 +192,30 @@ const takeInvitation = (userId, gameId) => one(
   [userId, gameId],
 );
 
+// --- Notifications -----------------------------------------------------------------
+
+/** Le même sujet qui revient remplace l'ancienne notification et redevient non lu. */
+async function addNotification(userId, type, ref, from, title = '') {
+  await pool.query("DELETE FROM notifications WHERE user_id = $1 AND created_at < now() - interval '30 days'", [userId]);
+  await pool.query(
+    `INSERT INTO notifications (user_id, type, ref, from_user, title) VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (user_id, type, ref) DO UPDATE SET from_user = EXCLUDED.from_user, title = EXCLUDED.title, read = false, created_at = now()`,
+    [userId, type, ref, from, title],
+  );
+}
+const listNotifications = (userId) => all(
+  `SELECT n.type || ':' || n.ref AS id, n.type, n.ref, n.title AS titre, n.read AS lue, n.created_at AS date, n.from_user AS "deId", p.username AS de
+   FROM notifications n JOIN profiles p ON p.user_id = n.from_user
+   WHERE n.user_id = $1 ORDER BY n.created_at DESC LIMIT 50`,
+  [userId],
+);
+const dropNotification = (userId, type, ref) => pool.query('DELETE FROM notifications WHERE user_id = $1 AND type = $2 AND ref = $3', [userId, type, ref]);
+const readNotifications = (userId) => did('UPDATE notifications SET read = true WHERE user_id = $1 AND NOT read', [userId]);
+
 module.exports = {
-  UUID, touchProfile, seen, getProfile, setAvatar, searchPlayers,
+  UUID, touchProfile, seen, getProfile, findByName, setAvatar, searchPlayers,
   listRelations, listFriendIds, areFriends, isBlocked, listBlocked, requestFriend, acceptFriend, removeFriend, block, unblock,
   openPrivate, createGroup, listConversations, getConversation, membersFor, blockersOf, addMessage, listMessages, markRead, leaveGroup,
   invite, listInvitations, takeInvitation,
+  addNotification, listNotifications, dropNotification, readNotifications,
 };

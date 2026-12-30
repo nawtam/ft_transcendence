@@ -7,6 +7,8 @@ const {
   isMember,
   setLobbyReady,
   setLobbyPick,
+  setLobbyVisibility,
+  banFromLobby,
   addLobbyChat,
   toLobbyState,
   ensureLobbyPlayer,
@@ -17,11 +19,13 @@ const {
   toTurnState,
   toPartyState,
   appendCombatLog,
+  PAUSED,
 } = require('../game/gameRegistry');
-const { broadcast, broadcastEach, eachSocket } = require('./rooms');
-const { watchAbsence } = require('./absence');
+const { broadcast, broadcastEach } = require('./rooms');
+const { quitTable, settleTable, refreshPlayers } = require('./table');
+const { cancelInvitation } = require('../social/service');
 const { limits } = require('../security/rateLimit');
-const { cleanText, MAX_ACTION } = require('../security/validate');
+const { cleanId, cleanText, MAX_ACTION } = require('../security/validate');
 
 function safeSend(ws, payload) {
   if (ws.readyState === 1) {
@@ -38,17 +42,6 @@ function sendFullState(ws, game, userId) {
   safeSend(ws, toPartyState(game));
   const end = toEndState(game);
   if (end) safeSend(ws, end);
-}
-
-/** Après le chargement d'une sauvegarde : tout le monde repart du même état. */
-function broadcastFullState(game) {
-  broadcast(game.gameId, { type: 'game_loaded', gameId: game.gameId });
-  eachSocket(game.gameId, (ws) => {
-    const userId = String(ws.user.sub);
-    // Arrivé après la sauvegarde : il n'est plus dans cette partie.
-    if (isMember(game.gameId, userId)) sendFullState(ws, game, userId);
-    else ws.close(1008, 'Tu ne fais pas partie de cette sauvegarde.');
-  });
 }
 
 async function onMessage(ws, raw) {
@@ -120,12 +113,35 @@ async function onMessage(ws, raw) {
   }
 
   if (type === 'lobby_pick') {
-    const result = setLobbyPick(gameId, userId, data.personnageId, data.points);
+    const result = setLobbyPick(gameId, userId, data.personnageId, data.points, data.place);
     if (!result.ok) {
       safeSend(ws, { type: 'error', text: result.error });
       return;
     }
     broadcast(gameId, result.state);
+    return;
+  }
+
+  if (type === 'lobby_visibilite') {
+    const result = setLobbyVisibility(gameId, userId, data.visibilite);
+    if (!result.ok) {
+      safeSend(ws, { type: 'error', text: result.error });
+      return;
+    }
+    broadcast(gameId, result.state);
+    return;
+  }
+
+  if (type === 'lobby_kick') {
+    const target = cleanId(data.userId);
+    const result = banFromLobby(gameId, userId, target);
+    if (!result.ok) {
+      safeSend(ws, { type: 'error', text: result.error });
+      return;
+    }
+    quitTable(gameId, target, 'exclu');
+    // L'invitation qui l'avait fait entrer ne doit pas le ramener.
+    await cancelInvitation(gameId, target);
     return;
   }
 
@@ -159,7 +175,10 @@ async function onMessage(ws, raw) {
         broadcast(gameId, result.start.turn);
       }
     }
-    if (!result.already) autosave(gameId);
+    if (!result.already) {
+      autosave(gameId);
+      refreshPlayers(...getGame(gameId).playerIds);
+    }
     return;
   }
 
@@ -191,13 +210,17 @@ async function onMessage(ws, raw) {
       safeSend(ws, { type: 'error', text: 'A turn is already being resolved.' });
       return;
     }
+    if (turn.pause) {
+      safeSend(ws, { type: 'error', text: PAUSED });
+      return;
+    }
     const advanced = nextTurn(gameId);
     if (!advanced.ok) {
       safeSend(ws, { type: 'error', text: advanced.error });
       return;
     }
     broadcast(gameId, advanced.state);
-    watchAbsence(gameId);
+    settleTable(gameId);
     return;
   }
 
@@ -282,6 +305,7 @@ async function onMessage(ws, raw) {
     if (result.fin) {
       await closeGame(gameId);
       broadcast(gameId, toEndState(getGame(gameId)));
+      refreshPlayers(...getGame(gameId).playerIds);
     }
   } catch (err) {
     // Le détail reste dans les journaux : il contient des adresses internes.
@@ -296,8 +320,8 @@ async function onMessage(ws, raw) {
     }
     // Toute la table : un objet ramassé disparaît aussi du décor des autres.
     broadcastEach(gameId, (id) => toPlayerState(gameId, id));
-    watchAbsence(gameId);
+    settleTable(gameId);
   }
 }
 
-module.exports = { onMessage, broadcastFullState };
+module.exports = { onMessage };

@@ -27,26 +27,15 @@
   cursor: not-allowed;
 }
 
-.carte-personnage__portrait {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  overflow: hidden;
-  border-radius: 50%;
-  background-color: rgba(0, 0, 0, 0.4);
+.carte-personnage .carte-personnage__portrait {
+  width: 84px;
+  height: 84px;
   border: 1px solid var(--bordure-carte);
-  color: var(--or);
-  font-family: var(--font-display);
-  font-size: 1.6rem;
+  border-radius: 50%;
 }
 
-.carte-personnage__image {
-  position: absolute;
-  inset: 0;
-  background-size: cover;
-  background-position: center;
+.carte-personnage--selectionne .carte-personnage__portrait {
+  border-color: var(--or);
 }
 
 .carte-personnage__nom {

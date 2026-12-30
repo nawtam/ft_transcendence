@@ -1,6 +1,6 @@
 /** Ce que le site reçoit pour afficher la partie. Aucune donnée secrète n'y figure. */
 const { WORLD, get, nameOf, placeName, CLASS_LABELS } = require('./content');
-const { getSession, getWorld, getParty } = require('./sessionStore');
+const { getSession, getWorld, getActiveParty } = require('./sessionStore');
 const { publicScene } = require('./context');
 const { journal } = require('./quests');
 const { attackStat, chooseWeapon, defenseOf } = require('./combat');
@@ -76,7 +76,7 @@ function toEndState(game) {
     mode: game.mode,
     tours: world.tour,
     secondes: world.secondes,
-    joueurs: getParty(game.gameId).map(({ userId, player }) => ({
+    joueurs: getActiveParty(game.gameId).map(({ userId, player }) => ({
       id: userId,
       username: player.username || userId,
       personnageId: player.personnageId,

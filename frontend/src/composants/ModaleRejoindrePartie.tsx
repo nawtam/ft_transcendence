@@ -53,13 +53,13 @@ export default function ModaleRejoindrePartie({ onFermer, onRejointe }: ModaleRe
       </div>
 
       <div className="modale__champ">
-        <label htmlFor="mdp-rejoindre">Mot de passe (si privée)</label>
+        <label htmlFor="mdp-rejoindre">Mot de passe (si la partie en a un)</label>
         <input
           id="mdp-rejoindre"
           type="password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          placeholder="Laisser vide si publique"
+          placeholder="Laisser vide sinon"
           onKeyDown={(event) => {
             if (event.key === 'Enter') valider();
           }}

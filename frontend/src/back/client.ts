@@ -38,6 +38,25 @@ export async function lireErreur(res: Response): Promise<string> {
   }
 }
 
+/** Refus du serveur, avec un message affichable. */
+export class ErreurApi extends Error {
+  readonly statut: number;
+  constructor(message: string, statut: number) {
+    super(message);
+    this.statut = statut;
+  }
+}
+
+/** Appel au service game : GET, ou POST dès qu'un corps est donné. */
+export async function appelerJeu<T>(chemin: string, corps?: object): Promise<T> {
+  const res = await apiFetch(
+    `/api/game${chemin}`,
+    corps && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) },
+  );
+  if (!res.ok) throw new ErreurApi(await lireErreur(res), res.status);
+  return res.json();
+}
+
 // Levée par les actions qui attendent encore leur route côté serveur.
 export class PasEncoreBranche extends Error {
   constructor() {

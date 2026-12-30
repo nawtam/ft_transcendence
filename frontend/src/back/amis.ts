@@ -1,90 +1,50 @@
-import type { Demande, JoueurPublic } from './types';
-import { etatAmis, joueurPublic, moiOuErreur, publier, trouverJoueur } from './donneesFictives';
+import { appelerJeu } from './client';
+import type { UniverseId } from '../context/multi/universe';
 
-// GET /api/social/friends
-export async function getAmis(): Promise<JoueurPublic[]> {
-  return etatAmis.amis.map(joueurPublic);
-}
+// Après chaque action, le serveur renvoie le nouvel état social par le canal en direct
+// (context/SocialContext), au joueur et à l'autre personne concernée.
 
-// GET /api/social/requests
-export async function getDemandes(): Promise<Demande[]> {
-  return etatAmis.demandes.map(({ id, pseudo, sens, creeLe }) => ({
-    id,
-    sens,
-    creeLe,
-    joueur: joueurPublic(pseudo),
-  }));
-}
-
-// GET /api/social/blocked
-export async function getBloques(): Promise<JoueurPublic[]> {
-  return etatAmis.bloques.map(joueurPublic);
-}
-
-// POST /api/social/requests  { username }
+// Renvoie le pseudo exact du joueur, ou lève une erreur affichable.
 export async function envoyerDemande(pseudo: string): Promise<string> {
-  const moi = await moiOuErreur();
-  const recherche = pseudo.trim();
-  if (recherche.toLowerCase() === moi.username.toLowerCase()) {
-    throw new Error("C'est ton propre pseudo.");
-  }
-  const joueur = trouverJoueur(recherche);
-  if (!joueur) throw new Error(`Aucun joueur ne s'appelle « ${recherche} ».`);
-  if (etatAmis.amis.includes(joueur.pseudo)) throw new Error(`${joueur.pseudo} est déjà dans tes amis.`);
-  if (etatAmis.bloques.includes(joueur.pseudo)) {
-    throw new Error(`Tu as bloqué ${joueur.pseudo}. Débloque-le d'abord.`);
-  }
-  const existante = etatAmis.demandes.find((d) => d.pseudo === joueur.pseudo);
-  if (existante?.sens === 'envoyee') throw new Error(`Ta demande à ${joueur.pseudo} est déjà en attente.`);
-  if (existante) {
-    await accepterDemande(existante.id);
-    return joueur.pseudo;
-  }
-  etatAmis.demandes.push({
-    id: `d-${Date.now()}`,
-    pseudo: joueur.pseudo,
-    sens: 'envoyee',
-    creeLe: new Date().toISOString(),
-  });
+  const joueur = await appelerJeu<{ id: string; pseudo: string }>(`/profiles/${encodeURIComponent(pseudo.trim())}`);
+  await appelerJeu('/friends', { userId: joueur.id });
   return joueur.pseudo;
 }
 
-// POST /api/social/requests/:id/accept
-export async function accepterDemande(id: string): Promise<void> {
-  const demande = etatAmis.demandes.find((d) => d.id === id);
-  if (!demande) return;
-  etatAmis.demandes = etatAmis.demandes.filter((d) => d.id !== id);
-  etatAmis.amis.push(demande.pseudo);
+// Début de pseudo, deux lettres au moins.
+export async function chercherJoueurs(debut: string): Promise<string[]> {
+  const { joueurs } = await appelerJeu<{ joueurs: { pseudo: string }[] }>(`/players?q=${encodeURIComponent(debut)}`);
+  return joueurs.map((joueur) => joueur.pseudo);
 }
 
-// DELETE /api/social/requests/:id  (refuser une demande reçue ou annuler la sienne)
-export async function supprimerDemande(id: string): Promise<void> {
-  etatAmis.demandes = etatAmis.demandes.filter((d) => d.id !== id);
+const agir = (action: string) => async (id: string) => {
+  await appelerJeu(`/friends/${encodeURIComponent(id)}/${action}`, {});
+};
+
+export const accepterDemande = agir('accept');
+// Refuser une demande reçue, ou annuler la sienne
+export const supprimerDemande = agir('remove');
+export const retirerAmi = agir('remove');
+export const bloquerJoueur = agir('block');
+export const debloquerJoueur = agir('unblock');
+
+export async function marquerNotificationsLues(): Promise<void> {
+  await appelerJeu('/notifications/read', {});
 }
 
-// DELETE /api/social/friends/:id
-export async function retirerAmi(id: string): Promise<void> {
-  etatAmis.amis = etatAmis.amis.filter((pseudo) => joueurPublic(pseudo).id !== id);
+export async function inviterDansPartie(amiId: string, gameId: string): Promise<void> {
+  await appelerJeu('/invitations', { gameId, userId: amiId });
 }
 
-// POST /api/social/blocked  { userId }
-export async function bloquerJoueur(id: string): Promise<void> {
-  const { pseudo } = await getJoueurParId(id);
-  etatAmis.amis = etatAmis.amis.filter((p) => p !== pseudo);
-  etatAmis.demandes = etatAmis.demandes.filter((d) => d.pseudo !== pseudo);
-  if (!etatAmis.bloques.includes(pseudo)) etatAmis.bloques.push(pseudo);
+// L'invitation d'un membre de la table remplace le mot de passe.
+export async function accepterInvitation(gameId: string) {
+  const partie = await appelerJeu<{ gameId: string; universeId: UniverseId | null; enCours: boolean }>(
+    `/invitations/${encodeURIComponent(gameId)}/accept`,
+    {},
+  );
+  return { gameId: partie.gameId, universeId: partie.universeId, demarree: partie.enCours };
 }
 
-// DELETE /api/social/blocked/:id
-export async function debloquerJoueur(id: string): Promise<void> {
-  etatAmis.bloques = etatAmis.bloques.filter((pseudo) => joueurPublic(pseudo).id !== id);
-}
-
-// POST /api/game/games/:gameId/invite  { userId }
-export async function inviterDansPartie(_amiId: string, _gameId: string): Promise<void> {}
-
-async function getJoueurParId(id: string): Promise<JoueurPublic> {
-  const joueur = trouverJoueur(id);
-  if (!joueur) throw new Error('Joueur introuvable.');
-  return publier(joueur);
+export async function refuserInvitation(gameId: string): Promise<void> {
+  await appelerJeu(`/invitations/${encodeURIComponent(gameId)}/decline`, {});
 }

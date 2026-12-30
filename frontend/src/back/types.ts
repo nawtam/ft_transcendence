@@ -11,6 +11,14 @@ export interface JoueurPublic {
   presence: Presence;
 }
 
+// Lobby ou partie où le joueur est inscrit en ce moment.
+export interface PartieEnCours {
+  gameId: string;
+  titre: string;
+  universeId: UniverseId | null;
+  enCours: boolean;
+}
+
 export interface Demande {
   id: string;
   joueur: JoueurPublic;
@@ -19,41 +27,65 @@ export interface Demande {
 }
 
 export interface MessagePrive {
-  id: string;
-  deMoi: boolean;
+  id: number;
+  auteurId: string;
+  auteur: string;
   texte: string;
   envoyeLe: string;
 }
 
 export interface Conversation {
-  joueur: JoueurPublic;
-  messages: MessagePrive[];
+  id: string;
+  type: 'prive' | 'groupe';
+  // Nom du groupe, ou pseudo de l'autre joueur
+  nom: string;
+  membres: { id: string; pseudo: string }[];
   nonLus: number;
+  // Début du dernier message
+  dernier: { auteurId: string; texte: string } | null;
+  date: string;
 }
+
+// Messages chargés d'une conversation, du plus ancien au plus récent.
+export interface Fil {
+  messages: MessagePrive[];
+  // false : seulement ce qui est arrivé en direct, l'historique reste à demander
+  charge: boolean;
+  // Il n'y a plus rien avant le premier
+  complet: boolean;
+}
+
+type Auteur = Pick<JoueurPublic, 'id' | 'pseudo'>;
 
 export type Notification = {
   id: string;
   creeLe: string;
   lue: boolean;
 } & (
-  | { type: 'demande_ami'; joueur: JoueurPublic; demandeId: string }
-  | { type: 'ami_accepte'; joueur: JoueurPublic }
-  | { type: 'invitation'; joueur: JoueurPublic; gameId: string; universeId: UniverseId; titrePartie: string }
+  | { type: 'demande_ami'; joueur: Auteur; demandeId: string }
+  | { type: 'ami_accepte'; joueur: Auteur }
+  | { type: 'groupe'; joueur: Auteur; groupeId: string; nom: string }
+  | { type: 'invitation'; joueur: Auteur; gameId: string; titrePartie: string }
   | { type: 'succes'; succesNom: string; titreDebloque: string | null }
 );
+
+// Ce qui vient d'arriver, montré quelques secondes par-dessus la page.
+export type Annonce =
+  | { cle: string; genre: 'notification'; notification: Notification }
+  | { cle: string; genre: 'message'; conversation: Conversation; message: MessagePrive };
 
 // Mêmes compteurs que la table player_stat
 export interface Statistiques {
   parties: number;
   victoires: number;
   defaites: number;
-  dureeSec: number;
 }
 
 export interface ProfilJoueur extends JoueurPublic {
-  inscritLe: string | null;
   nombreAmis: number;
-  statistiques: Statistiques;
+  statistiques: Statistiques & { dureeSec: number };
+  // null : réservé à ses amis
+  historique: PartieTerminee[] | null;
 }
 
 export interface LigneClassement {
@@ -65,34 +97,28 @@ export interface LigneClassement {
 // Mêmes valeurs que match_players.result
 export type Resultat = 'victory' | 'defeat' | 'draw';
 
-export interface Participant {
-  joueur: JoueurPublic;
-  personnage: string;
-  classe: string;
-  resultat: Resultat;
-}
-
-export interface PartieTerminee {
-  id: string;
-  universeId: UniverseId;
-  mode: GameMode;
-  titre: string;
-  objectif: string;
+interface PartieJouee {
+  id: number;
+  mode: GameMode | 'solo';
   joueLe: string;
   dureeSec: number;
+}
+
+// Vue par l'un de ses joueurs
+export interface PartieTerminee extends PartieJouee {
+  personnage: string;
   resultat: Resultat;
-  participants: Participant[];
 }
 
-export interface EtapeObjectif {
-  texte: string;
-  facultative: boolean;
-  reussie: boolean;
-}
-
-export interface DetailPartieTerminee extends PartieTerminee {
-  recit: string;
-  etapes: EtapeObjectif[];
+export interface DetailPartieTerminee extends PartieJouee {
+  participants: {
+    id: string;
+    pseudo: string;
+    personnage: string;
+    classe: string;
+    resultat: Resultat;
+    xp: number;
+  }[];
 }
 
 export type Rarete = 'Commun' | 'Rare' | 'Épique' | 'Légendaire';

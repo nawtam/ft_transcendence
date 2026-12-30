@@ -1,132 +1,122 @@
+import { ErreurApi, appelerJeu } from './client';
+import { succes, titres } from './donneesFictives';
 import type {
   DetailPartieTerminee,
   LigneClassement,
   PartieTerminee,
+  Presence,
   ProfilJoueur,
-  Statistiques,
+  Resultat,
   Succes,
 } from './types';
-import type { Moi } from '../context/authSession';
-import {
-  MOI,
-  etatAmis,
-  etatMoi,
-  joueurPublic,
-  joueurs,
-  moiOuErreur,
-  moiPublic,
-  nomTitre,
-  parties,
-  publier,
-  succes,
-  titres,
-  trouverJoueur,
-} from './donneesFictives';
 
-
-
-const estMoi = (moi: Moi, pseudo: string) => moi.username.toLowerCase() === pseudo.toLowerCase();
-
-function mesStatistiques(): Statistiques {
-  const victoires = parties.filter((p) => p.resultat === 'victory').length;
-  return {
-    parties: parties.length,
-    victoires,
-    defaites: parties.filter((p) => p.resultat === 'defeat').length,
-    dureeSec: parties.reduce((total, p) => total + p.dureeSec, 0),
-  };
+/** Fiche d'un joueur telle que le service game l'envoie. */
+export interface CarteJoueur {
+  id: string;
+  pseudo: string;
+  niveau: number;
+  statut?: Presence | null;
 }
 
-// GET /api/game/players/:pseudo
-export async function getProfil(pseudo: string): Promise<ProfilJoueur | null> {
-  const moi = await moiOuErreur();
-  if (estMoi(moi, pseudo)) {
-    return {
-      ...moiPublic(moi),
-      inscritLe: moi.creeLe,
-      nombreAmis: etatAmis.amis.length,
-      statistiques: mesStatistiques(),
-    };
+export const versJoueur = ({ id, pseudo, niveau, statut }: CarteJoueur) => ({
+  id,
+  pseudo,
+  titre: `Niveau ${niveau}`,
+  presence: statut ?? ('hors-ligne' as const),
+});
+
+const versResultat = (resultat: string): Resultat => (resultat === 'victoire' ? 'victory' : 'defeat');
+
+/** null si aucun joueur ne porte ce pseudo. */
+async function ouRien<T>(requete: Promise<T>): Promise<T | null> {
+  try {
+    return await requete;
+  } catch (err) {
+    if (err instanceof ErreurApi && err.statut === 404) return null;
+    throw err;
   }
-  const joueur = trouverJoueur(pseudo);
-  if (!joueur) return null;
-  const { inscritLe, nombreAmis, statistiques } = joueur;
-  return { ...publier(joueur), inscritLe, nombreAmis, statistiques };
 }
 
-function versPartie(partie: (typeof parties)[number], moi: Moi): PartieTerminee {
+interface ProfilRecu extends CarteJoueur {
+  nombreAmis: number;
+  stats: { parties: number; victoires: number; defaites: number; secondes: number };
+  historique:
+    | { id: number; mode: PartieTerminee['mode']; personnage: string; resultat: string; date: string; secondes: number }[]
+    | null;
+}
+
+export async function getProfil(pseudo: string): Promise<ProfilJoueur | null> {
+  const recu = await ouRien(appelerJeu<ProfilRecu>(`/profiles/${encodeURIComponent(pseudo)}`));
+  if (!recu) return null;
+  const { parties, victoires, defaites, secondes } = recu.stats;
   return {
-    id: partie.id,
-    universeId: 'medieval',
-    mode: 'cooperatif',
-    titre: partie.titre,
-    objectif: 'La Chute de Balerion',
-    joueLe: partie.joueLe,
-    dureeSec: partie.dureeSec,
-    resultat: partie.resultat,
-    participants: partie.equipe.map(([pseudo, personnage, classe]) => ({
-      joueur: pseudo === MOI ? moiPublic(moi) : joueurPublic(pseudo),
-      personnage,
-      classe,
-      resultat: partie.resultat,
-    })),
+    ...versJoueur(recu),
+    nombreAmis: recu.nombreAmis,
+    statistiques: { parties, victoires, defaites, dureeSec: secondes },
+    // La plus récente en premier
+    historique:
+      recu.historique?.map((partie) => ({
+        id: partie.id,
+        mode: partie.mode,
+        personnage: partie.personnage,
+        resultat: versResultat(partie.resultat),
+        joueLe: partie.date,
+        dureeSec: partie.secondes,
+      })) ?? null,
   };
 }
 
-// GET /api/game/players/:pseudo/matches — la plus récente en premier
-export async function getHistorique(pseudo: string): Promise<PartieTerminee[]> {
-  const moi = await moiOuErreur();
-  return parties
-    .map((partie) => versPartie(partie, moi))
-    .filter((partie) =>
-      partie.participants.some((p) => p.joueur.pseudo.toLowerCase() === pseudo.toLowerCase()),
-    );
+interface PartieRecue {
+  id: number;
+  mode: PartieTerminee['mode'];
+  date: string;
+  secondes: number;
+  joueurs: { id: string; pseudo: string; personnage: string; classe: string; resultat: string; xp: number }[];
 }
 
-// GET /api/game/matches/:id
 export async function getPartieTerminee(id: string): Promise<DetailPartieTerminee | null> {
-  const moi = await moiOuErreur();
-  const partie = parties.find((p) => p.id === id);
-  if (!partie) return null;
-  return { ...versPartie(partie, moi), recit: partie.recit, etapes: partie.etapes };
+  const recue = await ouRien(appelerJeu<PartieRecue>(`/matches/${encodeURIComponent(id)}`));
+  return (
+    recue && {
+      id: recue.id,
+      mode: recue.mode,
+      joueLe: recue.date,
+      dureeSec: recue.secondes,
+      participants: recue.joueurs.map((joueur) => ({ ...joueur, resultat: versResultat(joueur.resultat) })),
+    }
+  );
 }
 
-// GET /api/game/leaderboard — trié par victoires, puis par taux de victoire
+// Trié par le serveur : victoires, puis taux de victoire
 export async function getClassement(): Promise<LigneClassement[]> {
-  const moi = await moiOuErreur();
-  const taux = (s: Statistiques) => (s.parties === 0 ? 0 : s.victoires / s.parties);
-  return [
-    ...joueurs.map((joueur) => ({ joueur: publier(joueur), statistiques: joueur.statistiques })),
-    { joueur: moiPublic(moi), statistiques: mesStatistiques() },
-  ]
-    .sort(
-      (a, b) =>
-        b.statistiques.victoires - a.statistiques.victoires ||
-        taux(b.statistiques) - taux(a.statistiques),
-    )
-    .map((ligne, index) => ({ rang: index + 1, ...ligne }));
+  type Ligne = CarteJoueur & { rang: number; parties: number; victoires: number; defaites: number };
+  const { joueurs } = await appelerJeu<{ joueurs: Ligne[] }>('/leaderboard');
+  return joueurs.map(({ rang, parties, victoires, defaites, ...joueur }) => ({
+    rang,
+    joueur: versJoueur(joueur),
+    statistiques: { parties, victoires, defaites },
+  }));
 }
 
-// GET /api/game/players/:pseudo/achievements
-export async function getSucces(pseudo: string): Promise<Succes[]> {
-  const moi = await moiOuErreur();
-  const joueur = estMoi(moi, pseudo) ? null : trouverJoueur(pseudo);
-  const obtenus = joueur ? joueur.succes : etatMoi.succes;
-  const victoires = joueur ? joueur.statistiques.victoires : mesStatistiques().victoires;
-  const amis = joueur ? joueur.nombreAmis : etatAmis.amis.length;
-
+/**
+ * Les succès que le palmarès suffit à vérifier. Les autres restent verrouillés :
+ * le serveur ne suit pas encore ce qu'ils demandent.
+ */
+export function getSucces({ statistiques: { parties, victoires }, nombreAmis }: ProfilJoueur): Succes[] {
+  const atteints: Record<string, number> = {
+    'premier-souffle': parties,
+    'chasseur-de-dragon': victoires,
+    veteran: victoires,
+    'cercle-de-confiance': nombreAmis,
+  };
   return succes.map(({ but, ...definition }) => {
-    const debloque = obtenus.includes(definition.id);
-    const titre = titres.find((t) => t.succesId === definition.id);
-    const actuel =
-      definition.id === 'veteran' ? victoires
-      : definition.id === 'cercle-de-confiance' ? amis
-      : joueur ? 4 : (etatMoi.progression[definition.id] ?? 0);
+    const actuel = atteints[definition.id];
+    const debloque = actuel !== undefined && actuel >= (but ?? 1);
     return {
       ...definition,
       debloque,
-      titreDebloque: titre ? nomTitre(titre.id) : null,
-      progression: !debloque && but ? { actuel: Math.min(actuel, but), but } : undefined,
+      titreDebloque: titres.find((t) => t.succesId === definition.id)?.nom ?? null,
+      progression: !debloque && but && actuel !== undefined ? { actuel, but } : undefined,
     };
   });
 }

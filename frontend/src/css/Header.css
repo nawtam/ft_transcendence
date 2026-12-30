@@ -91,17 +91,6 @@
   height: 18px;
 }
 
-.navigation__icone .compteur {
-  position: absolute;
-  top: -9px;
-  left: 9px;
-}
-
-/* Le compteur dépasse de l'icône : on décale le texte pour qu'il ne le touche pas. */
-.navigation__icone:has(.compteur) {
-  margin-right: 8px;
-}
-
 /* ===================== Menus (cloche et joueur) ===================== */
 .menu {
   position: relative;
@@ -241,6 +230,10 @@
   color: var(--color-gold-bright);
 }
 
+.dropdown-item .compteur {
+  margin-left: auto;
+}
+
 .dropdown-divider {
   height: 1px;
   margin: 6px 8px;
@@ -309,10 +302,6 @@
   .navigation__icone svg {
     width: 20px;
     height: 20px;
-  }
-
-  .navigation__icone:has(.compteur) {
-    margin-right: 0;
   }
 
   .dropdown-menu--notifications {

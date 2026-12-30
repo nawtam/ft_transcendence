@@ -5,7 +5,7 @@
  * et ces deux objets suffisent à fabriquer une sauvegarde.
  */
 const { WORLD, RULES, STATS, START_PLACE, OBJECTIVE_ID, get, findEntities } = require('./content');
-const { saveWorld, savePlayer, deletePlayers } = require('../db/sessionRepo');
+const { saveWorld, savePlayer, deletePlayers, deletePlayer, deleteWorld } = require('../db/sessionRepo');
 
 const DEFAULT_USER_ID = 'dev-user';
 const DEFAULT_GAME_ID = 'solo-dev';
@@ -77,6 +77,8 @@ function createPlayer() {
     capaciteTour: 0,
     distille: false,
     mort: null,
+    /** Le joueur a quitté la partie : son héros l'attend, sans peser sur la suite. */
+    absent: false,
     xp: 0,
     playerStats: {
       hp,
@@ -140,6 +142,7 @@ function write(gameId, task) {
   const next = (writes.get(gameId) || Promise.resolve()).then(task).catch((err) => console.error('save session', gameId, err.message));
   writes.set(gameId, next);
   next.then(() => { if (writes.get(gameId) === next) writes.delete(gameId); });
+  return next;
 }
 
 /** Attend que tout soit écrit (arrêt du service, tests). */
@@ -188,6 +191,9 @@ function getParty(gameId) {
   return [...players.entries()].filter(([key]) => key.startsWith(prefix)).map(([key, player]) => ({ userId: key.slice(prefix.length), player }));
 }
 
+/** Ceux qui jouent encore : un joueur parti garde son état, mais ne compte plus. */
+const getActiveParty = (gameId) => getParty(gameId).filter((m) => !m.player.absent);
+
 /** Tout ce dont une action a besoin. Les objets sont les vrais, pas des copies. */
 function getSession(gameId = DEFAULT_GAME_ID, userId = DEFAULT_USER_ID) {
   const world = getWorld(gameId);
@@ -202,9 +208,9 @@ function getSession(gameId = DEFAULT_GAME_ID, userId = DEFAULT_USER_ID) {
     stats: player.playerStats,
     place,
     room: world.rooms[place],
-    party: getParty(gameId),
+    party: getActiveParty(gameId),
     /** Compagnons vivants présents au même endroit. */
-    allies: getParty(gameId).filter((m) => m.userId !== String(userId) && !m.player.mort && m.player.playerStats.location === place),
+    allies: getActiveParty(gameId).filter((m) => m.userId !== String(userId) && !m.player.mort && m.player.playerStats.location === place),
   };
 }
 
@@ -216,6 +222,19 @@ function exportState(gameId) {
 function forgetPlayers(gameId) {
   for (const key of [...players.keys()]) if (key.startsWith(`${gameId}:`)) players.delete(key);
   write(gameId, () => deletePlayers(gameId));
+}
+
+/** Un joueur quitte le lobby avant le départ : il n'a encore rien vécu. */
+function forgetPlayer(gameId, userId) {
+  players.delete(playerKey(gameId, userId));
+  write(gameId, () => deletePlayer(gameId, userId));
+}
+
+/** Partie fermée : il n'en reste rien ici. Les sauvegardes, elles, ont leur propre table. */
+function forgetGame(gameId) {
+  worlds.delete(gameId);
+  forgetPlayers(gameId);
+  write(gameId, () => deleteWorld(gameId));
 }
 
 /** Remplace l'état d'une partie par celui d'une sauvegarde, quel que soit son format. */
@@ -240,6 +259,6 @@ function resetGame(gameId = DEFAULT_GAME_ID, count = 1) {
 
 module.exports = {
   STATE_FORMAT, BASE_WEAPON, DEFAULT_USER_ID, DEFAULT_GAME_ID,
-  toItem, getSession, getWorld, getPlayer, getParty, resetSession, resetGame,
+  toItem, getSession, getWorld, getPlayer, getParty, getActiveParty, resetSession, resetGame, forgetPlayer, forgetGame, enqueue: write,
   persistSession, persistAll, hydrateSessions, flush, exportState, importState, upgradeWorld, upgradePlayer,
 };

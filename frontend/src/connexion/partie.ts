@@ -1,15 +1,8 @@
-import { apiFetch, lireErreur, traduireErreur } from '../back/client';
+import { appelerJeu, traduireErreur } from '../back/client';
 import { refreshSession } from '../context/authSession';
 
-// Tout ce que la page de jeu échange avec le service game : lecture, sauvegardes,
+// Tout ce que la page de jeu échange avec le service game : lecture,
 // connexion en direct, et la forme des messages reçus.
-
-/* ===================== Requêtes ===================== */
-async function lire<T>(chemin: string, options?: RequestInit): Promise<T> {
-  const res = await apiFetch(`/api/game${chemin}`, options);
-  if (!res.ok) throw new Error(await lireErreur(res));
-  return res.json();
-}
 
 const TRADUCTIONS: Record<string, string> = {
   'Not your turn.': 'Ce n’est pas ton tour.',
@@ -43,28 +36,7 @@ export interface Personnage {
 }
 
 /** Fiches des héros de l'univers. */
-export const getPersonnages = async () => (await lire<{ personnages: Personnage[] }>('/content')).personnages;
-
-export interface Sauvegarde {
-  id: string;
-  gameId: string;
-  type: 'auto' | 'manuelle';
-  nom: string;
-  resume: { tour: number; lieu: string; pv: number; pvMax: number };
-  majLe: string;
-}
-
-/** Sauvegardes d'une partie. Elles appartiennent à l'hôte : vide pour les autres. */
-export const listerSauvegardes = async (gameId: string) =>
-  (await lire<{ sauvegardes: Sauvegarde[] }>('/saves')).sauvegardes.filter((s) => s.gameId === gameId);
-
-/** Toute la table repart de cette sauvegarde : le serveur renvoie l'état à chacun. */
-export const chargerSauvegarde = (id: string) =>
-  lire(`/saves/${encodeURIComponent(id)}/load`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: '{}',
-  });
+export const getPersonnages = async () => (await appelerJeu<{ personnages: Personnage[] }>('/content')).personnages;
 
 export const duree = (secondes: number) => {
   const minutes = Math.round(secondes / 60);
@@ -94,6 +66,9 @@ const ATTENTES_MS = [1000, 2000, 4000, 8000, 15000];
 /** Connexion à une partie, partagée par le lobby et la page de jeu. */
 export const ouvrirPartie = (gameId: string, reactions: Reactions) =>
   ouvrirCanal(`gameId=${encodeURIComponent(gameId)}`, reactions);
+
+/** Canal du joueur, ouvert sur tout le site : amis, messages, invitations, partie en cours. */
+export const ouvrirSocial = (reactions: Reactions) => ouvrirCanal('canal=social', reactions);
 
 /** Coupure réseau : on revient tout seul. Session expirée : on la renouvelle, puis on revient. */
 function ouvrirCanal(parametres: string, { surOuverture, surMessage, surStatut }: Reactions): LienPartie {
@@ -265,12 +240,21 @@ export interface EtatJoueur {
   journal: Journal;
 }
 
+/** Un seul joueur à la table : l'histoire attend. */
+export interface Pause {
+  // Personne d'autre n'est inscrit : son départ ferme la partie
+  dernier: boolean;
+  // quitte : parti pour de bon ; sinon, simplement déconnecté
+  absents: { id: string; username: string; personnage: string; quitte: boolean }[];
+}
+
 export interface EtatTour {
   currentTurnUserId: string | null;
   busy: boolean;
   maxPa: number;
   tour: number;
   paByUser: Record<string, number>;
+  pause: Pause | null;
 }
 
 export interface Equipier {

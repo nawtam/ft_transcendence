@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import Modale from './Modale';
-import { creerPartie, modeLabels } from '../context/multi/games';
+import { creerPartie, modeLabels, visibilites } from '../context/multi/games';
 import type { Game, GameMode, GameVisibility } from '../context/multi/games';
 import { useUniverse } from '../context/multi/universeContext';
 
@@ -27,11 +27,6 @@ export default function ModaleCreerPartie({ universeId, onFermer, onCreee }: Mod
   const valider = async () => {
     if (!titre.trim()) return;
 
-    if (visibilite === 'prive' && !password.trim()) {
-      setErreur('Mot de passe requis pour une partie privée.');
-      return;
-    }
-
     setErreur('');
     setEnCours(true);
 
@@ -43,7 +38,7 @@ export default function ModaleCreerPartie({ universeId, onFermer, onCreee }: Mod
           mode,
           visibilite,
           joueursMax,
-          password: visibilite === 'prive' ? password : undefined,
+          password: visibilite === 'prive' ? password.trim() : undefined,
         },
       );
       onCreee(game);
@@ -93,7 +88,7 @@ export default function ModaleCreerPartie({ universeId, onFermer, onCreee }: Mod
             aria-pressed={visibilite === 'public'}
             onClick={() => setVisibilite('public')}
           >
-            Public
+            {visibilites.public.nom}
           </button>
           <button
             type="button"
@@ -101,20 +96,22 @@ export default function ModaleCreerPartie({ universeId, onFermer, onCreee }: Mod
             aria-pressed={visibilite === 'prive'}
             onClick={() => setVisibilite('prive')}
           >
-            Privé
+            {visibilites.prive.nom}
           </button>
         </div>
+        <p className="modale__aide">{visibilites[visibilite].aide}</p>
       </div>
 
       {visibilite === 'prive' && (
         <div className="modale__champ">
-          <label htmlFor="mdp-partie">Mot de passe</label>
+          <label htmlFor="mdp-partie">Mot de passe (facultatif, 4 caractères minimum)</label>
           <input
             id="mdp-partie"
             type="password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            placeholder="Mot de passe de la partie…"
+            placeholder="Pour ceux que tu n’as pas invités…"
+            autoComplete="new-password"
           />
         </div>
       )}
@@ -138,7 +135,7 @@ export default function ModaleCreerPartie({ universeId, onFermer, onCreee }: Mod
         type="button"
         className="modale__valider"
         onClick={valider}
-        disabled={!titre.trim() || enCours || (visibilite === 'prive' && !password.trim())}
+        disabled={!titre.trim() || enCours}
       >
         {enCours ? 'Création…' : 'Créer la partie'}
       </button>

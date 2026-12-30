@@ -1,0 +1,90 @@
+.sauvegardes {
+  display: grid;
+  gap: 1rem;
+  list-style: none;
+}
+
+.sauvegardes__avis {
+  margin-bottom: 1.25rem;
+  padding: 0.75rem 1.1rem;
+  border: 1px solid var(--gold-30);
+  border-radius: 8px;
+  background: var(--gold-10);
+}
+
+.sauvegarde {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 1rem 1.25rem 1rem 1rem;
+}
+
+.sauvegarde .sauvegarde__lieu {
+  height: 108px;
+}
+
+.sauvegarde__infos {
+  overflow-wrap: anywhere;
+}
+
+.sauvegarde__nom {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--color-gold);
+}
+
+.sauvegarde__details {
+  margin-top: 0.2rem;
+  color: var(--color-text-muted);
+}
+
+.sauvegarde__heros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.5rem;
+  margin-top: 0.75rem;
+  list-style: none;
+}
+
+.sauvegarde__heros li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  line-height: 1.25;
+}
+
+.sauvegarde__heros small {
+  color: var(--color-text-muted);
+  font-size: 0.92rem;
+}
+
+.sauvegarde .sauvegarde__portrait {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.sauvegarde__etat {
+  display: block;
+}
+
+.sauvegarde__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+@media (max-width: 760px) {
+  .sauvegarde {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.9rem;
+    padding: 1rem;
+  }
+
+  .sauvegarde__actions .bouton {
+    flex: 1;
+  }
+}

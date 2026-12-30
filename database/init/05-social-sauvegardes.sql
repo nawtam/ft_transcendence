@@ -114,4 +114,16 @@ CREATE TABLE IF NOT EXISTS game_invitations (
 );
 CREATE INDEX IF NOT EXISTS idx_game_invitations_to ON game_invitations (to_user);
 
+-- Une ligne par sujet : ref est le joueur, la partie ou le groupe concerné.
+CREATE TABLE IF NOT EXISTS notifications (
+    user_id TEXT NOT NULL,
+    type TEXT NOT NULL CHECK (type IN ('demande_ami', 'ami_accepte', 'invitation', 'groupe')),
+    ref TEXT NOT NULL,
+    from_user TEXT NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    read BOOLEAN NOT NULL DEFAULT false,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, type, ref)
+);
+
 RESET ROLE;

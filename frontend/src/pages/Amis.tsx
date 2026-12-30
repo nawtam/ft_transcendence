@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Ban, Mail, UserMinus, UserPlus } from 'lucide-react';
+import { chercherJoueurs } from '../back/amis';
 import type { JoueurPublic } from '../back/types';
 import LigneJoueur from '../composants/LigneJoueur';
 import ModaleConfirmation from '../composants/ModaleConfirmation';
 import Onglets from '../composants/Onglets';
+import { useJoueurConnecte } from '../context/JoueurContext';
 import { useSocial } from '../context/SocialContext';
 import { tempsRelatif } from '../utils/dates';
 import { useTitrePage } from '../utils/useTitrePage';
@@ -159,23 +161,63 @@ export default function Amis() {
 }
 
 function AjouterAmi() {
-  const { envoyerDemande, amis } = useSocial();
+  const { envoyerDemande, amis, demandes, bloques } = useSocial();
+  const moi = useJoueurConnecte();
   const { hash } = useLocation();
   const champRef = useRef<HTMLInputElement>(null);
   const [pseudo, setPseudo] = useState('');
   const [envoyeA, setEnvoyeA] = useState('');
   const [erreur, setErreur] = useState('');
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+
+  // Pseudos proposés pendant la saisie, une fois la frappe posée.
+  const debut = pseudo.trim();
+  useEffect(() => {
+    if (debut.length < 2) {
+      setSuggestions([]);
+      return;
+    }
+    let annule = false;
+    const minuterie = window.setTimeout(() => {
+      chercherJoueurs(debut)
+        .then((trouves) => {
+          if (!annule) setSuggestions(trouves);
+        })
+        .catch(() => undefined);
+    }, 250);
+    return () => {
+      annule = true;
+      window.clearTimeout(minuterie);
+    };
+  }, [debut]);
 
   // « Ajouter un compagnon » depuis l'accueil mène à /amis#ajouter.
   useEffect(() => {
     if (hash === '#ajouter') champRef.current?.focus();
   }, [hash]);
 
+  // Ce qu'on sait déjà sans demander au serveur
+  const dejaVu = (cherche: string) => {
+    const trouver = (liste: JoueurPublic[]) => liste.find((j) => j.pseudo.toLowerCase() === cherche)?.pseudo;
+    if (moi.pseudo.toLowerCase() === cherche) return 'C’est ton propre pseudo.';
+    const ami = trouver(amis);
+    if (ami) return `${ami} est déjà dans tes amis.`;
+    const bloque = trouver(bloques);
+    if (bloque) return `Tu as bloqué ${bloque}. Débloque ce joueur d’abord.`;
+    const sollicite = trouver(demandes.filter((d) => d.sens === 'envoyee').map((d) => d.joueur));
+    return sollicite && `Ta demande à ${sollicite} est déjà en attente.`;
+  };
+
   const envoyer = async (event: FormEvent) => {
     event.preventDefault();
     if (!pseudo.trim()) return;
     setErreur('');
     setEnvoyeA('');
+    const refus = dejaVu(pseudo.trim().toLowerCase());
+    if (refus) {
+      setErreur(refus);
+      return;
+    }
     try {
       setEnvoyeA(await envoyerDemande(pseudo));
       setPseudo('');
@@ -198,9 +240,15 @@ function AjouterAmi() {
           placeholder="Pseudo du joueur"
           autoComplete="off"
           maxLength={32}
+          list="pseudos-proposes"
           value={pseudo}
           onChange={(event) => setPseudo(event.target.value)}
         />
+        <datalist id="pseudos-proposes">
+          {suggestions.map((suggestion) => (
+            <option key={suggestion} value={suggestion} />
+          ))}
+        </datalist>
         <button type="submit" className="bouton bouton--plein" disabled={!pseudo.trim()}>
           <UserPlus size={16} />
           Ajouter

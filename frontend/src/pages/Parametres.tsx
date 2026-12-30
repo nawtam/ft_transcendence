@@ -50,8 +50,8 @@ function SectionTitre() {
   const [titres, setTitres] = useState<Titre[]>([]);
 
   useEffect(() => {
-    getTitres().then(setTitres).catch(() => undefined);
-  }, []);
+    getTitres(joueur.pseudo).then(setTitres).catch(() => undefined);
+  }, [joueur.pseudo]);
 
   return (
     <Section titre="Titre" aide="Affiché sous ton nom. De nouveaux titres se débloquent avec les succès.">

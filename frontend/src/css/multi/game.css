@@ -513,6 +513,19 @@
 .bandeau-tour__menu button:hover:not(:disabled) {
   background-color: rgba(202, 161, 83, 0.16);
 }
+.bandeau-tour__menu button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.bandeau-tour__menu .bandeau-tour__quitter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-danger);
+}
+.bandeau-tour__menu .bandeau-tour__quitter:hover {
+  background-color: var(--danger-15);
+}
 .figurine__detail {
   color: #f0a3b1;
   font-size: 0.8rem;
@@ -665,11 +678,6 @@
   margin-top: 8px;
   color: #e3c179;
 }
-.fenetre-sauver__quitter {
-  margin-top: 14px;
-  text-align: center;
-}
-.fenetre-sauver__quitter a,
 .page-jeu--refus a {
   color: #e3c179;
 }
@@ -734,6 +742,10 @@
 .ecran-fin__xp {
   margin-left: auto;
   font-weight: 600;
+}
+.ecran-fin__erreur {
+  margin-top: 14px;
+  color: #7c2a38;
 }
 .ecran-fin__actions {
   display: flex;
@@ -862,36 +874,6 @@ svg.illustration {
 /* --- Fenêtres larges : fiche, journal --- */
 .modale__boite:has(.fenetre-large) {
   max-width: 720px;
-}
-
-/* --- Sauvegardes de la partie --- */
-.sauvegardes-partie {
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px solid rgba(202, 161, 83, 0.22);
-}
-.sauvegardes-partie h3 {
-  margin-bottom: 8px;
-  font-family: var(--font-display);
-  font-size: 0.95rem;
-  color: #e3c179;
-}
-.sauvegardes-partie ul {
-  max-height: 210px;
-  overflow-y: auto;
-  list-style: none;
-}
-.sauvegardes-partie li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 0;
-}
-.sauvegardes-partie small {
-  display: block;
-  color: #b7ab98;
-  font-size: 0.92rem;
 }
 
 /* --- Chat d'équipe, sous l'inventaire --- */

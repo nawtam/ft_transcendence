@@ -43,6 +43,14 @@ async function deletePlayers(gameId) {
   await pool.query('DELETE FROM game_players WHERE game_id = $1', [gameId]);
 }
 
+async function deletePlayer(gameId, userId) {
+  await pool.query('DELETE FROM game_players WHERE game_id = $1 AND user_id = $2', [gameId, String(userId)]);
+}
+
+async function deleteWorld(gameId) {
+  await pool.query('DELETE FROM game_worlds WHERE game_id = $1', [gameId]);
+}
+
 async function loadSessions() {
   const worlds = await pool.query('SELECT game_id, state FROM game_worlds');
   const players = await pool.query('SELECT game_id, user_id, state FROM game_players');
@@ -61,5 +69,7 @@ module.exports = {
   saveWorld,
   savePlayer,
   deletePlayers,
+  deletePlayer,
+  deleteWorld,
   loadSessions,
 };
