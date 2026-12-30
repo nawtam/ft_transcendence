@@ -231,6 +231,26 @@ test('invitation : un ami entre sans mot de passe, les autres non', { skip }, as
   b.ws.close();
 });
 
+test('exclu du lobby : seule une invitation de l’hôte rouvre la porte', { skip }, async () => {
+  for (const id of [ana, bob, cleo]) await quit(id);
+  await call(bob, 'POST', `/friends/${cleo}/unblock`, {});
+  await befriend(bob, cleo);
+  const { body: game } = await call(ana, 'POST', '/games', { mode: 'cooperatif', maxPlayers: 4 });
+  await call(cleo, 'POST', `/games/${game.gameId}/join`, {});
+  await call(ana, 'POST', '/invitations', { gameId: game.gameId, userId: bob });
+  await call(bob, 'POST', `/games/${game.gameId}/join`, {});
+  const a = await connect(ana, `gameId=${game.gameId}`);
+  a.send({ type: 'lobby_kick', userId: bob });
+  await pause(120);
+  assert.equal((await call(bob, 'POST', `/invitations/${game.gameId}/accept`, {})).status, 404, 'l’ancienne invitation ne sert plus');
+  assert.equal((await call(bob, 'POST', `/games/${game.gameId}/join`, {})).status, 403);
+  assert.equal((await call(cleo, 'POST', '/invitations', { gameId: game.gameId, userId: bob })).status, 403);
+  assert.equal((await call(ana, 'POST', '/invitations', { gameId: game.gameId, userId: bob })).status, 200);
+  assert.equal((await call(bob, 'POST', `/invitations/${game.gameId}/accept`, {})).status, 200);
+  a.ws.close();
+  for (const id of [ana, bob, cleo]) await quit(id);
+});
+
 test('équipe : chacun peut sauvegarder, et la sauvegarde lui appartient', { skip }, async () => {
   for (const id of [ana, bob]) await quit(id);
   const { body: game } = await call(ana, 'POST', '/games', { mode: 'cooperatif', maxPlayers: 3 });

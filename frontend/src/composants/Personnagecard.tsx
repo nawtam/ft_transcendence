@@ -1,4 +1,5 @@
 import type { Personnage } from '../context/multi/Personnages';
+import { Illustration } from './jeu/Dessins';
 import '../css/multi/Personnagecard.css';
 
 interface PersonnageCardProps {
@@ -26,14 +27,13 @@ export default function PersonnageCard({
       disabled={pris || verrouille}
       aria-pressed={selectionne}
     >
-      {/* L'initiale reste visible tant que le portrait n'existe pas dans assets/. */}
-      <span className="carte-personnage__portrait">
-        {personnage.nom.split(' ').at(-1)?.charAt(0)}
-        <span
-          className="carte-personnage__image"
-          style={{ backgroundImage: `url(${personnage.asset})` }}
-        />
-      </span>
+      <Illustration
+        className="carte-personnage__portrait"
+        genre="heros"
+        modele={personnage.classe}
+        nom={personnage.nom}
+        buste
+      />
       <span className="carte-personnage__nom">{personnage.nom}</span>
       <span className="carte-personnage__classe">{personnage.classe}</span>
       {pris && <span className="carte-personnage__pris-label">Pris</span>}

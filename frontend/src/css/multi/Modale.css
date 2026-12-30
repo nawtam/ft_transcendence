@@ -87,6 +87,10 @@
   gap: 8px;
 }
 .modale__visibilite button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   flex: 1;
   padding: 8px;
   background: transparent;
@@ -101,6 +105,12 @@
   border-color: var(--or, #caa153);
   color: var(--or-clair, #e3c179);
   background-color: rgba(202, 161, 83, 0.1);
+}
+
+.modale__aide {
+  color: var(--texte-attenue, #b7ab98);
+  font-size: 0.95rem;
+  line-height: 1.4;
 }
 
 .modale__erreur {
@@ -143,4 +153,8 @@
   max-height: 50vh;
   margin: 0 -24px;
   overflow-y: auto;
+}
+
+.modale__liste .ligne-joueur {
+  padding-inline: 24px;
 }

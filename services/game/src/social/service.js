@@ -1,7 +1,7 @@
 /** Règles du volet social : qui peut ajouter, écrire ou inviter qui. */
 const repo = require('./repo');
 const { sendTo, statusOf } = require('./presence');
-const { getGame, isMember, isParticipant, joinGame, activeGameOf, playingElsewhere } = require('../game/gameRegistry');
+const { getGame, isMember, isParticipant, joinGame, activeGameOf, playingElsewhere, isBanned, forgive } = require('../game/gameRegistry');
 const { cleanText, cleanId } = require('../security/validate');
 const { limits } = require('../security/rateLimit');
 const { getStats, getHistory, getMatch } = require('../db/statsRepo');
@@ -220,8 +220,17 @@ async function inviteToGame(userId, { gameId, userId: to }) {
   if (!game.lobby?.started && game.playerIds.length >= game.maxPlayers) return no('La partie est complète.');
   if (!target || !(await repo.areFriends(userId, target))) return no('Tu ne peux inviter que tes amis.', 403);
   if (isMember(game.gameId, target)) return no('Ce joueur est déjà dans la partie.');
+  // Exclu par l'hôte : lui seul peut le faire revenir.
+  if (isBanned(game, target) && String(game.hostUserId) !== userId) return no('L’hôte a exclu ce joueur du lobby.', 403);
+  forgive(game, target);
   await invite(game, userId, target);
   return { ok: true, enLigne: statusOf(target) !== 'hors-ligne' };
+}
+
+async function cancelInvitation(gameId, userId) {
+  await repo.takeInvitation(userId, gameId);
+  await repo.dropNotification(userId, 'invitation', gameId);
+  await refresh(userId);
 }
 
 /** Accepter vaut mot de passe : un membre de la table a ouvert la porte. */
@@ -255,4 +264,4 @@ async function announceResume(game, userId) {
   }
 }
 
-module.exports = { AVATARS, playerProfile, finishedMatch, socialState, refresh, announcePresence, requestFriend, changeFriend, sendMessage, createGroup, leaveGroup, inviteToGame, answerInvitation, announceResume, readNotifications };
+module.exports = { AVATARS, playerProfile, finishedMatch, socialState, refresh, announcePresence, requestFriend, changeFriend, sendMessage, createGroup, leaveGroup, inviteToGame, answerInvitation, announceResume, cancelInvitation, readNotifications };

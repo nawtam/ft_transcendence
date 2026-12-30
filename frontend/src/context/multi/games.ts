@@ -18,6 +18,11 @@ export const modeDescriptions: Record<GameMode, string> = {
   equipeVsEquipe: 'Deux factions s\'affrontent pour la même relique.',
 };
 
+export const visibilites: Record<GameVisibility, { nom: string; aide: string }> = {
+  public: { nom: 'Public', aide: 'Ta partie apparaît dans la liste : tout le monde peut la rejoindre.' },
+  prive: { nom: 'Sur invitation', aide: 'Ta partie est cachée : on y entre invité, ou avec son mot de passe si elle en a un.' },
+};
+
 export interface Game {
   gameId: string;
   universeId: string;
@@ -117,7 +122,7 @@ export async function creerPartie(
       mode: donnees.mode,
       maxPlayers: donnees.joueursMax,
       visibilite: donnees.visibilite,
-      password: donnees.visibilite === 'prive' ? donnees.password : null,
+      password: donnees.password || null,
       titre: donnees.titre,
       universeId,
     }),

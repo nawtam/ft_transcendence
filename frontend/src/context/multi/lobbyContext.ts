@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import type { HerosSauve } from '../../connexion/sauvegardes';
+import type { GameVisibility } from './games';
+import type { Attribut } from './Personnages';
 
 export interface LobbyPlayer {
   id: string;
@@ -8,6 +10,8 @@ export interface LobbyPlayer {
   personnageId: string | null;
   // Dans un lobby de reprise : le héros sauvegardé que ce joueur incarne
   place: string | null;
+  // Points répartis, tels que le serveur les a retenus
+  points: Partial<Record<Attribut, number>>;
   pret: boolean;
 }
 
@@ -22,6 +26,7 @@ export interface Reprise {
 export interface EtatLobby {
   hote: string;
   joueursMax: number;
+  visibilite: GameVisibility;
   reprise: Reprise | null;
 }
 
@@ -37,6 +42,7 @@ export interface LobbyStatePlayer {
   ready: boolean;
   personnageId: string | null;
   place?: string | null;
+  points?: Partial<Record<Attribut, number>>;
   classe: string;
 }
 
@@ -52,6 +58,7 @@ export interface LobbyStatePayload {
   gameId: string;
   hostUserId: string;
   maxPlayers: number;
+  visibilite: GameVisibility;
   reprise: Reprise | null;
   started: boolean;
   players: LobbyStatePlayer[];
@@ -64,7 +71,12 @@ export function useLobby() {
   const [etat, setEtat] = useState<EtatLobby | null>(null);
 
   function appliquerLobbyState(state: LobbyStatePayload, monId: string) {
-    setEtat({ hote: String(state.hostUserId), joueursMax: state.maxPlayers, reprise: state.reprise });
+    setEtat({
+      hote: String(state.hostUserId),
+      joueursMax: state.maxPlayers,
+      visibilite: state.visibilite,
+      reprise: state.reprise,
+    });
     setJoueurs(
       state.players.map((p) => ({
         id: String(p.id),
@@ -72,6 +84,7 @@ export function useLobby() {
         classe: p.classe || '',
         personnageId: p.personnageId,
         place: p.place ?? null,
+        points: p.points ?? {},
         pret: Boolean(p.ready),
       })),
     );

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { cheminPartie, rejoindrePartie, modeLabels } from '../context/multi/games';
+import { cheminPartie, rejoindrePartie, modeLabels, visibilites } from '../context/multi/games';
 import type { Game, GameMode } from '../context/multi/games';
 import { useJoueurConnecte } from '../context/JoueurContext';
 import { Globe, Key, UserRound } from 'lucide-react';
@@ -46,7 +46,7 @@ export default function GameCard({ partie }: PartieCardProps) {
         <h3 className="carte-partie__titre">{partie.titre}</h3>
         <span className={`badge-visibilite badge-visibilite--${partie.visibilite}`}>
           {partie.visibilite === 'public' ? <Globe size={12} /> : <Key size={12} />}
-          {partie.visibilite === 'public' ? 'Public' : 'Privé'}
+          {visibilites[partie.visibilite].nom}
         </span>
       </header>
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, Copy, DoorOpen, UserPlus } from 'lucide-react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, Check, Copy, DoorOpen, Globe, LockKeyhole, Settings2, UserPlus } from 'lucide-react';
 import { useUniverse } from '../../context/multi/universeContext';
 import {
   cheminPartie,
@@ -10,6 +10,7 @@ import {
   modeDescriptions,
   quitterPartie,
   rejoindrePartie,
+  visibilites,
 } from '../../context/multi/games';
 import type { Game } from '../../context/multi/games';
 import { getPersonnagesByUniverse } from '../../context/multi/Personnages';
@@ -27,6 +28,7 @@ import PersonnageCard from '../../composants/Personnagecard';
 import ChatBox from '../../composants/Chatbox';
 import ChoixReprise from '../../composants/ChoixReprise';
 import ModaleInviter from '../../composants/ModaleInviter';
+import ModaleParametresLobby from '../../composants/ModaleParametresLobby';
 import RepartitionStats, { BONUS_VIDE } from '../../composants/Repartitionstats';
 import type { Bonus } from '../../composants/Repartitionstats';
 import { useTitrePage } from '../../utils/useTitrePage';
@@ -48,6 +50,8 @@ export default function Lobby() {
   const { gameId } = useParams<{ gameId: string }>();
   const universe = useUniverse();
   const navigate = useNavigate();
+  // Change à chaque arrivée, même à la même adresse : invité à revenir, on se reconnecte.
+  const { key: arrivee } = useLocation();
   const { id: monId } = useJoueurConnecte();
   const { etat, joueurs, messages, appliquerLobbyState, ajouterLobbyChat } = useLobby();
 
@@ -60,6 +64,7 @@ export default function Lobby() {
   // Incrémenté pour rouvrir la connexion après être revenu dans le lobby.
   const [tentative, setTentative] = useState(0);
   const [modaleInviterOuverte, setModaleInviterOuverte] = useState(false);
+  const [parametresOuverts, setParametresOuverts] = useState(false);
   const lienRef = useRef<LienPartie | null>(null);
 
   const [personnages, setPersonnages] = useState<Personnage[]>([]);
@@ -133,19 +138,23 @@ export default function Lobby() {
       lienRef.current = null;
     };
     // appliquerLobbyState / ajouterLobbyChat ne lisent que leurs arguments.
-  }, [gameId, monId, tentative]);
+  }, [gameId, monId, tentative, arrivee]);
 
   useEffect(() => {
     if (!universe) return;
     let annule = false;
     setChargementPersonnages(true);
 
-    getPersonnagesByUniverse(universe.id).then((liste) => {
-      if (!annule) {
+    getPersonnagesByUniverse(universe.id)
+      .catch((err) => {
+        if (!annule) setErreur(messageErreur(err));
+        return [];
+      })
+      .then((liste) => {
+        if (annule) return;
         setPersonnages(liste);
         setChargementPersonnages(false);
-      }
-    });
+      });
 
     return () => {
       annule = true;
@@ -240,6 +249,7 @@ export default function Lobby() {
   // L'état du lobby fait foi : l'hôte change quand le précédent s'en va.
   const hote = etat?.hote ?? game.hote;
   const placesMax = etat?.joueursMax ?? game.joueursMax;
+  const visibilite = etat?.visibilite ?? game.visibilite;
   const reprise = etat?.reprise ?? null;
   const tousPrets = joueurs.length > 0 && nombrePrets === joueurs.length;
   const assezDeJoueurs = joueurs.length >= MINIMUM_POUR_LANCER;
@@ -247,22 +257,18 @@ export default function Lobby() {
   const peutLancer = estHote && tousPrets && assezDeJoueurs;
   const persoManquant = reprise ? !vous?.place : personnages.length > 0 && !monPersonnage;
 
-  // `stats` part avec le statut prêt. Le serveur l'ignore pour l'instant :
-  // il restera à la lire dans setLobbyReady (services/game).
+  // Les points répartis partent juste avant le statut prêt, qui les fige.
   const basculerMonStatut = () => {
-    const stats = monPersonnage && {
-      force: monPersonnage.statsDeBase.force + bonus.force,
-      agilite: monPersonnage.statsDeBase.agilite + bonus.agilite,
-      intelligence: monPersonnage.statsDeBase.intelligence + bonus.intelligence,
-      charisme: monPersonnage.statsDeBase.charisme + bonus.charisme,
-    };
-    envoyerWs({ type: 'lobby_ready', ready: !jeSuisPret, stats });
+    if (!jeSuisPret && !reprise && monPersonnage) {
+      envoyerWs({ type: 'lobby_pick', personnageId: monPersonnage.id, points: bonus });
+    }
+    envoyerWs({ type: 'lobby_ready', ready: !jeSuisPret });
   };
 
   const choisirPerso = (personnage: Personnage) => {
     if (personnage.id === vous?.personnageId) return;
     setBonus(BONUS_VIDE);
-    envoyerWs({ type: 'lobby_pick', personnageId: personnage.id, classe: personnage.classe });
+    envoyerWs({ type: 'lobby_pick', personnageId: personnage.id });
   };
 
   let labelLancer = 'Lancer la partie';
@@ -365,7 +371,7 @@ export default function Lobby() {
               <div className="panneau-briefing__section">
                 <RepartitionStats
                   personnage={monPersonnage}
-                  bonus={bonus}
+                  bonus={jeSuisPret ? { ...BONUS_VIDE, ...vous?.points } : bonus}
                   onChanger={setBonus}
                   verrouille={jeSuisPret}
                 />
@@ -381,6 +387,19 @@ export default function Lobby() {
               </span>
             </div>
 
+            <div className="panneau-joueurs__acces">
+              <span>
+                {visibilite === 'public' ? <Globe size={15} /> : <LockKeyhole size={15} />}
+                {visibilites[visibilite].nom}
+              </span>
+              {estHote && (
+                <button type="button" className="bouton" onClick={() => setParametresOuverts(true)}>
+                  <Settings2 size={15} />
+                  Paramètres
+                </button>
+              )}
+            </div>
+
             <div className="panneau-joueurs__barre">
               <div
                 className="panneau-joueurs__progression"
@@ -390,7 +409,16 @@ export default function Lobby() {
 
             <div className="panneau-joueurs__liste">
               {joueurs.map((joueur) => (
-                <JoueurCard key={joueur.id} joueur={joueur} estHote={joueur.id === hote} />
+                <JoueurCard
+                  key={joueur.id}
+                  joueur={joueur}
+                  personnage={
+                    reprise
+                      ? reprise.places.find((place) => place.id === joueur.place)?.personnage
+                      : personnages.find((p) => p.id === joueur.personnageId)?.nom
+                  }
+                  estHote={joueur.id === hote}
+                />
               ))}
             </div>
 
@@ -442,6 +470,15 @@ export default function Lobby() {
         </div>
       </div>
 
+      {parametresOuverts && estHote && (
+        <ModaleParametresLobby
+          visibilite={visibilite}
+          invites={joueurs.filter((joueur) => joueur.id !== monId)}
+          onVisibilite={(choix) => envoyerWs({ type: 'lobby_visibilite', visibilite: choix })}
+          onExclure={(userId) => envoyerWs({ type: 'lobby_kick', userId })}
+          onFermer={() => setParametresOuverts(false)}
+        />
+      )}
       {modaleInviterOuverte && (
         <ModaleInviter
           gameId={game.gameId}

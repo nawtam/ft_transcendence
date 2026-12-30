@@ -7,6 +7,8 @@ const {
   isMember,
   setLobbyReady,
   setLobbyPick,
+  setLobbyVisibility,
+  banFromLobby,
   addLobbyChat,
   toLobbyState,
   ensureLobbyPlayer,
@@ -20,9 +22,10 @@ const {
   PAUSED,
 } = require('../game/gameRegistry');
 const { broadcast, broadcastEach } = require('./rooms');
-const { settleTable, refreshPlayers } = require('./table');
+const { quitTable, settleTable, refreshPlayers } = require('./table');
+const { cancelInvitation } = require('../social/service');
 const { limits } = require('../security/rateLimit');
-const { cleanText, MAX_ACTION } = require('../security/validate');
+const { cleanId, cleanText, MAX_ACTION } = require('../security/validate');
 
 function safeSend(ws, payload) {
   if (ws.readyState === 1) {
@@ -116,6 +119,29 @@ async function onMessage(ws, raw) {
       return;
     }
     broadcast(gameId, result.state);
+    return;
+  }
+
+  if (type === 'lobby_visibilite') {
+    const result = setLobbyVisibility(gameId, userId, data.visibilite);
+    if (!result.ok) {
+      safeSend(ws, { type: 'error', text: result.error });
+      return;
+    }
+    broadcast(gameId, result.state);
+    return;
+  }
+
+  if (type === 'lobby_kick') {
+    const target = cleanId(data.userId);
+    const result = banFromLobby(gameId, userId, target);
+    if (!result.ok) {
+      safeSend(ws, { type: 'error', text: result.error });
+      return;
+    }
+    quitTable(gameId, target, 'exclu');
+    // L'invitation qui l'avait fait entrer ne doit pas le ramener.
+    await cancelInvitation(gameId, target);
     return;
   }
 

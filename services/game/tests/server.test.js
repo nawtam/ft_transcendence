@@ -210,6 +210,39 @@ test('partie sur invitation : sans mot de passe, on n’entre pas en connaissant
   assert.equal((await (await call(76, 'GET', `/games/${gameId}`)).json()).hasPassword, false);
 });
 
+test('lobby : l’hôte exclut un joueur et change la visibilité, lui seul', async () => {
+  const { gameId } = await (await call(150, 'POST', '/games', { mode: 'cooperatif', maxPlayers: 3 })).json();
+  for (const id of [151, 152]) await call(id, 'POST', `/games/${gameId}/join`, {});
+  const [host, guest, other] = [await connect(gameId, { id: 150 }), await connect(gameId, { id: 151 }), await connect(gameId, { id: 152 })];
+  const listed = async (id) => (await (await call(id, 'GET', '/games')).json()).games.some((g) => g.gameId === gameId);
+
+  guest.send({ type: 'lobby_kick', userId: '152' });
+  guest.send({ type: 'lobby_visibilite', visibilite: 'prive' });
+  host.send({ type: 'lobby_kick', userId: '150' });
+  host.send({ type: 'lobby_visibilite', visibilite: 'secret' });
+  await pause(60);
+  assert.equal(guest.got.filter((m) => m.type === 'error').length, 2);
+  assert.equal(host.got.filter((m) => m.type === 'error').length, 2, 'l’hôte ne s’exclut pas lui-même');
+
+  assert.equal(await listed(153), true);
+  host.send({ type: 'lobby_visibilite', visibilite: 'prive' });
+  await pause(60);
+  assert.equal(guest.last('lobby_state').visibilite, 'prive');
+  assert.equal(await listed(153), false);
+  assert.equal((await call(153, 'POST', `/games/${gameId}/join`, {})).status, 403);
+  host.send({ type: 'lobby_visibilite', visibilite: 'public' });
+
+  host.send({ type: 'lobby_kick', userId: '152' });
+  assert.equal(await other.closed, 1008);
+  assert.equal(other.last('lobby_left').raison, 'exclu');
+  assert.deepEqual(host.last('lobby_state').players.map((p) => p.id), ['150', '151']);
+  assert.equal((await call(152, 'POST', `/games/${gameId}/join`, {})).status, 403, 'la porte est fermée');
+  assert.equal(await listed(152), false);
+  assert.equal(JSON.stringify(await (await call(151, 'GET', `/games/${gameId}`)).json()).includes('exclus'), false);
+  assert.equal((await call(152, 'POST', '/games', { mode: 'cooperatif', maxPlayers: 2 })).status, 201, 'il est libre de jouer ailleurs');
+  for (const link of [host, guest]) link.ws.close();
+});
+
 test('un compte ne joue qu’une partie à la fois', async () => {
   const mine = await (await call(80, 'POST', '/games', { mode: 'cooperatif', maxPlayers: 3 })).json();
   const other = await (await call(81, 'POST', '/games', { mode: 'cooperatif', maxPlayers: 3 })).json();

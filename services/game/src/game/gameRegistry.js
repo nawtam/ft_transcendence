@@ -109,6 +109,7 @@ function toLobbyState(game) {
     universeId: game.universeId,
     hostUserId: String(game.hostUserId),
     maxPlayers: game.maxPlayers,
+    visibilite: game.visibilite,
     started: lobby.started,
     reprise: game.reprise ? { nom: game.reprise.nom, tour: game.reprise.tour, places: game.reprise.places } : null,
     messages: lobby.messages || [],
@@ -325,6 +326,45 @@ function setLobbyPick(gameId, userId, personnageId, points = null, place = null)
   return { ok: true, state: toLobbyState(game) };
 }
 
+/** Les réglages du lobby appartiennent à l'hôte, jusqu'au départ. */
+function hostedLobby(gameId, userId) {
+  const game = games.get(gameId);
+  if (!game) return { ok: false, error: 'Game not found.' };
+  if (String(game.hostUserId) !== String(userId)) return { ok: false, error: 'Seul l’hôte règle le lobby.' };
+  if (game.lobby?.started) return { ok: false, error: 'La partie a déjà commencé.' };
+  return { ok: true, game };
+}
+
+/** « prive » : on n'entre que sur invitation, ou avec le mot de passe choisi à la création. */
+function setLobbyVisibility(gameId, userId, visibilite) {
+  const lobby = hostedLobby(gameId, userId);
+  if (!lobby.ok) return lobby;
+  if (visibilite !== 'public' && visibilite !== 'prive') return { ok: false, error: 'Visibilité inconnue.' };
+  lobby.game.visibilite = visibilite;
+  persist(lobby.game);
+  return { ok: true, state: toLobbyState(lobby.game) };
+}
+
+/** Ferme la porte à un joueur. C'est ensuite quitTable qui le fait sortir. */
+function banFromLobby(gameId, userId, target) {
+  const lobby = hostedLobby(gameId, userId);
+  if (!lobby.ok) return lobby;
+  const uid = String(target);
+  if (uid === String(userId) || !isMember(gameId, uid)) return { ok: false, error: 'Ce joueur n’est pas dans le lobby.' };
+  lobby.game.exclus = [...new Set([...(lobby.game.exclus || []), uid])];
+  persist(lobby.game);
+  return { ok: true };
+}
+
+const isBanned = (game, userId) => Boolean(game.exclus?.includes(String(userId)));
+
+/** L'hôte a changé d'avis : son invitation rouvre la porte. */
+function forgive(game, userId) {
+  if (!isBanned(game, userId)) return;
+  game.exclus = game.exclus.filter((id) => id !== String(userId));
+  persist(game);
+}
+
 function addLobbyChat(gameId, userId, text) {
   const game = games.get(gameId);
   if (!game) return { ok: false, error: 'Game not found.' };
@@ -414,10 +454,10 @@ function toPublicGame(game, viewerId = null) {
       hasPassword: Boolean(game.passwordHash),
     };
   }
-  const { password, passwordHash, lobby, combat, combatLog, partis, reprise, ...safe } = game;
+  const { password, passwordHash, lobby, combat, combatLog, partis, exclus, reprise, ...safe } = game;
   return {
     ...safe,
-    hasPassword: Boolean(passwordHash),
+    hasPassword: game.visibilite === 'prive' && Boolean(passwordHash),
     reprise: Boolean(reprise),
     hostName: lobby?.players?.[String(game.hostUserId)]?.username || null,
     started: Boolean(lobby?.started),
@@ -434,9 +474,11 @@ function getGame(gameId) {
 function listGames(viewerId) {
   return [...games.values()]
     .filter((g) => g.mode !== 'solo' && !getWorld(g.gameId).fin)
-    .filter((g) => isParticipant(g.gameId, viewerId) || (g.visibilite === 'public' && !g.lobby?.started))
+    .filter((g) => isParticipant(g.gameId, viewerId) || (g.visibilite === 'public' && !g.lobby?.started && !isBanned(g, viewerId)))
     .map((g) => toPublicGame(g, viewerId));
 }
+
+const BANNED = { ok: false, status: 403, error: 'L’hôte t’a exclu de ce lobby.' };
 
 async function joinGame(gameId, userId, password = null, { invited = false } = {}) {
   const game = games.get(gameId);
@@ -452,6 +494,7 @@ async function joinGame(gameId, userId, password = null, { invited = false } = {
   const elsewhere = playingElsewhere(uid);
   if (elsewhere) return elsewhere;
   if (game.lobby?.started) return comeBack(game, uid);
+  if (isBanned(game, uid)) return BANNED;
 
   // Une sauvegarde reprise reste ouverte à ceux qui y jouaient.
   const expected = invited || Boolean(game.reprise?.places.some((p) => p.id === uid));
@@ -470,6 +513,7 @@ async function joinGame(gameId, userId, password = null, { invited = false } = {
   const meanwhile = playingElsewhere(uid);
   if (meanwhile) return meanwhile;
   if (game.lobby?.started) return comeBack(game, uid);
+  if (isBanned(game, uid)) return BANNED;
   if (game.playerIds.length >= game.maxPlayers) {
     return { ok: false, error: 'Game is full.' };
   }
@@ -655,6 +699,10 @@ module.exports = {
   toLobbyState,
   setLobbyReady,
   setLobbyPick,
+  setLobbyVisibility,
+  banFromLobby,
+  isBanned,
+  forgive,
   addLobbyChat,
   startLobby,
   initTurns,
