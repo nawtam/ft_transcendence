@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useUniverse } from '../../context/multi/universeContext';
 import type { Universe } from '../../context/multi/universe';
-import { getGamesByUniverse, modeLabels } from '../../context/multi/games';
+import { cheminPartie, getGamesByUniverse, modeLabels } from '../../context/multi/games';
 import type { Game, GameMode } from '../../context/multi/games';
 import GameCard from '../../composants/GameCard';
 import ModaleCreerPartie from '../../composants/ModaleCreerPartie';
@@ -66,8 +66,8 @@ function TablesOuvertes({ universe }: { universe: Universe }) {
     [parties, filtre],
   );
 
-  const allerAuLobby = (game: Game) => navigate(`/univers/${game.universeId}/partie/${game.gameId}`);
-  const nombre = parties?.length ?? 0;
+  const allerAuLobby = (game: Game) => navigate(cheminPartie(game));
+  const nombre = parties?.filter((partie) => !partie.demarree).length ?? 0;
 
   return (
     <main

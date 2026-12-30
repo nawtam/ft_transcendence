@@ -1,9 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, Copy, RotateCw, UserPlus } from 'lucide-react';
+import { ArrowLeft, Check, Copy, DoorOpen, UserPlus } from 'lucide-react';
 import { useUniverse } from '../../context/multi/universeContext';
-import { getGameById, modeLabels, modeDescriptions } from '../../context/multi/games';
+import {
+  cheminPartie,
+  getGameById,
+  modeLabels,
+  modeDescriptions,
+  quitterPartie,
+  rejoindrePartie,
+} from '../../context/multi/games';
 import type { Game } from '../../context/multi/games';
 import { getPersonnagesByUniverse } from '../../context/multi/Personnages';
 import type { Personnage } from '../../context/multi/Personnages';
@@ -11,9 +18,10 @@ import { getObjectif } from '../../context/multi/objectifs';
 import type { Objectif } from '../../context/multi/objectifs';
 import { useLobby } from '../../context/multi/lobbyContext';
 import type { LobbyStatePayload } from '../../context/multi/lobbyContext';
-import { ensureMoi } from '../../context/authSession';
 import { useJoueurConnecte } from '../../context/JoueurContext';
 import { traduireErreur } from '../../back/client';
+import { libelleStatut, messageErreur, ouvrirPartie } from '../../connexion/partie';
+import type { LienPartie, StatutPartie } from '../../connexion/partie';
 import JoueurCard from '../../composants/Joueurcard';
 import PersonnageCard from '../../composants/Personnagecard';
 import ChatBox from '../../composants/Chatbox';
@@ -23,7 +31,15 @@ import type { Bonus } from '../../composants/Repartitionstats';
 import { useTitrePage } from '../../utils/useTitrePage';
 import '../../css/multi/lobby.css';
 
-type StatutLobby = 'connexion' | 'connecte' | 'deconnecte';
+// Pourquoi le serveur nous a fait sortir du lobby.
+type Sortie = 'quitte' | 'absent' | 'exclu' | 'refuse';
+
+const TEXTES_SORTIE: Record<Sortie, string> = {
+  quitte: 'Tu as quitté ce lobby.',
+  absent: 'Tu étais absent depuis trop longtemps : ta place a été libérée.',
+  exclu: 'L’hôte t’a exclu de ce lobby.',
+  refuse: 'Tu ne fais pas partie de ce lobby.',
+};
 
 const MINIMUM_POUR_LANCER = 2;
 
@@ -36,12 +52,14 @@ export default function Lobby() {
 
   const [game, setGame] = useState<Game | undefined>(undefined);
   const [chargementGame, setChargementGame] = useState(true);
-  const [statut, setStatut] = useState<StatutLobby>('connexion');
+  const [statut, setStatut] = useState<StatutPartie>('connexion');
+  const [sortie, setSortie] = useState<Sortie | null>(null);
+  const [enDepart, setEnDepart] = useState(false);
   const [erreur, setErreur] = useState('');
-  // Incrémenté pour relancer la connexion après une coupure.
+  // Incrémenté pour rouvrir la connexion après être revenu dans le lobby.
   const [tentative, setTentative] = useState(0);
   const [modaleInviterOuverte, setModaleInviterOuverte] = useState(false);
-  const wsRef = useRef<WebSocket | null>(null);
+  const lienRef = useRef<LienPartie | null>(null);
 
   const [personnages, setPersonnages] = useState<Personnage[]>([]);
   const [chargementPersonnages, setChargementPersonnages] = useState(true);
@@ -70,48 +88,28 @@ export default function Lobby() {
 
   useEffect(() => {
     if (!gameId) return;
-    let annule = false;
-    let ws: WebSocket | null = null;
+    setSortie(null);
 
     const allerEnJeu = (universeId: string | null | undefined) =>
-      navigate(`/univers/${universeId || universe?.id}/partie/${gameId}/jouer`, { replace: true });
+      navigate(cheminPartie({ gameId, universeId: universeId || universe?.id, demarree: true }), { replace: true });
 
-    const connecter = async () => {
-      setStatut('connexion');
-      // Le WebSocket lit le cookie de session : on s'assure qu'il est encore valable.
-      const moi = await ensureMoi();
-      if (annule) return;
-      if (!moi) {
-        setStatut('deconnecte');
-        setErreur('Ta session a expiré. Reconnecte-toi.');
-        return;
-      }
-
-      const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
-      ws = new WebSocket(
-        `${proto}://${window.location.host}/api/game?gameId=${encodeURIComponent(gameId)}`,
-      );
-      wsRef.current = ws;
-
-      ws.onopen = () => {
-        setStatut('connecte');
+    const lien = ouvrirPartie(gameId, {
+      surStatut: (nouveau) => {
+        setStatut(nouveau);
+        // Refus sans explication : on n'était pas inscrit en arrivant.
+        if (nouveau === 'refuse') setSortie((raison) => raison ?? 'refuse');
+      },
+      surOuverture: (envoyer) => {
         setErreur('');
-        ws?.send(JSON.stringify({ type: 'lobby_sync' }));
-      };
-      ws.onclose = () => {
-        if (!annule) setStatut('deconnecte');
-      };
-
-      ws.onmessage = (event) => {
-        let data;
-        try {
-          data = JSON.parse(String(event.data));
-        } catch {
-          return;
-        }
+        envoyer({ type: 'lobby_sync' });
+      },
+      surMessage: (data) => {
         switch (data.type) {
           case 'error':
             setErreur(traduireErreur(data.text));
+            break;
+          case 'lobby_left':
+            setSortie(data.raison in TEXTES_SORTIE ? data.raison : 'quitte');
             break;
           case 'lobby_state':
             // Partie déjà lancée (retour après une déconnexion) : on rejoint le jeu.
@@ -125,15 +123,13 @@ export default function Lobby() {
             allerEnJeu(data.universeId);
             break;
         }
-      };
-    };
-
-    connecter();
+      },
+    });
+    lienRef.current = lien;
 
     return () => {
-      annule = true;
-      ws?.close();
-      wsRef.current = null;
+      lien.fermer();
+      lienRef.current = null;
     };
     // appliquerLobbyState / ajouterLobbyChat ne lisent que leurs arguments.
   }, [gameId, monId, tentative]);
@@ -168,13 +164,33 @@ export default function Lobby() {
   }, [universe, mode]);
 
   const envoyerWs = (payload: object) => {
-    const ws = wsRef.current;
-    if (!ws || ws.readyState !== WebSocket.OPEN) {
-      setErreur("Tu n'es plus connecté au lobby.");
-      return;
-    }
     setErreur('');
-    ws.send(JSON.stringify(payload));
+    if (!lienRef.current?.envoyer(payload)) setErreur("Tu n'es plus connecté au lobby.");
+  };
+
+  // Prévient le serveur avant de changer de page : la place est libérée tout de suite.
+  const quitter = async () => {
+    if (!gameId) return;
+    setErreur('');
+    setEnDepart(true);
+    try {
+      await quitterPartie(gameId);
+      navigate(`/univers/${universe?.id ?? ''}`);
+    } catch (err) {
+      setErreur(messageErreur(err));
+      setEnDepart(false);
+    }
+  };
+
+  const revenir = async () => {
+    if (!gameId) return;
+    setErreur('');
+    try {
+      await rejoindrePartie(gameId, { universeId: universe?.id });
+      setTentative((n) => n + 1);
+    } catch (err) {
+      setErreur(messageErreur(err));
+    }
   };
 
   if (chargementGame) {
@@ -189,6 +205,29 @@ export default function Lobby() {
           <ArrowLeft size={15} />
           Retour aux univers
         </Link>
+      </main>
+    );
+  }
+
+  if (sortie && !enDepart) {
+    return (
+      <main className="page-contenu etat-vide">
+        <p>{TEXTES_SORTIE[sortie]}</p>
+        {erreur && (
+          <p className="message-erreur" role="alert">
+            {erreur}
+          </p>
+        )}
+        <p className="page-lobby__sortie">
+          {sortie !== 'exclu' && (
+            <button type="button" className="bouton bouton--plein" onClick={revenir}>
+              Rejoindre le lobby
+            </button>
+          )}
+          <Link to={`/univers/${universe.id}`} className="bouton">
+            Voir les autres parties
+          </Link>
+        </p>
       </main>
     );
   }
@@ -232,24 +271,20 @@ export default function Lobby() {
       style={{ '--image-fond': `url(${universe.cover})` } as CSSProperties}
     >
       <div className="page-lobby__contenu">
-        <Link to={`/univers/${universe.id}`} className="lien-retour">
-          <ArrowLeft size={15} />
+        <button type="button" className="bouton-quitter" onClick={quitter} disabled={enDepart}>
+          <DoorOpen size={20} aria-hidden="true" />
           Quitter le lobby
-        </Link>
+        </button>
 
         <header className="page-lobby__entete">
           <h1 className="page-lobby__titre-univers">{universe.nom}</h1>
           <p className="page-lobby__ambiance">« {universe.ambiance} »</p>
         </header>
 
-        {statut === 'deconnecte' && (
-          <div className="page-lobby__coupure" role="status">
-            <span>La connexion au lobby est coupée.</span>
-            <button type="button" className="bouton" onClick={() => setTentative((n) => n + 1)}>
-              <RotateCw size={15} />
-              Se reconnecter
-            </button>
-          </div>
+        {(statut === 'reconnexion' || statut === 'session-expiree') && (
+          <p className="page-lobby__coupure" role="status">
+            {libelleStatut[statut]}
+          </p>
         )}
 
         <div className="page-lobby__grille">

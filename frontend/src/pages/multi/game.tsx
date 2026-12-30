@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { DoorOpen } from 'lucide-react';
 import { Figurine, Illustration, SceneTheatre } from '../../composants/jeu/Dessins';
 import {
   EcranFin,
@@ -12,6 +13,7 @@ import {
   MiniCarte,
 } from '../../composants/jeu/Fenetres';
 import ChatBox from '../../composants/Chatbox';
+import ModaleConfirmation from '../../composants/ModaleConfirmation';
 import { getPersonnages, libelleStatut, messageErreur, ouvrirPartie, traduireJeu } from '../../connexion/partie';
 import type {
   Equipier,
@@ -24,7 +26,7 @@ import type {
   StatutPartie,
 } from '../../connexion/partie';
 import { useJoueurConnecte } from '../../context/JoueurContext';
-import { getGameById } from '../../context/multi/games';
+import { getGameById, quitterPartie } from '../../context/multi/games';
 import { useLobby } from '../../context/multi/lobbyContext';
 import type { LobbyMessage } from '../../context/multi/lobbyContext';
 import { useUniverse } from '../../context/multi/universeContext';
@@ -37,7 +39,7 @@ interface Message extends LobbyMessage {
 }
 
 type Fenetre =
-  { type: 'quetes' | 'fiche' | 'sauver' } | { type: 'compagnon'; id: string } | { type: 'objet'; objet: Objet };
+  { type: 'quetes' | 'fiche' | 'sauver' | 'quitter' } | { type: 'compagnon'; id: string } | { type: 'objet'; objet: Objet };
 
 // La scène reste lisible : au-delà, les figurines se marcheraient dessus.
 const MAX_OBJETS = 3;
@@ -46,6 +48,7 @@ const PREMIERES_IDEES = ['Que dois-je faire ?', 'Je regarde autour de moi', 'Où
 export default function Game() {
   const { gameId } = useParams<{ gameId: string }>();
   const universe = useUniverse();
+  const navigate = useNavigate();
   const { id: monId } = useJoueurConnecte();
   // Chat d'équipe : le même que dans le lobby, la discussion continue pendant la partie.
   const { messages: discussion, appliquerLobbyState, ajouterLobbyChat } = useLobby();
@@ -200,6 +203,12 @@ export default function Game() {
     }
   };
 
+  // Libère vraiment la place : le compte peut aussitôt jouer ailleurs.
+  const quitter = async () => {
+    if (gameId) await quitterPartie(gameId);
+    navigate(universe ? `/univers/${universe.id}` : '/');
+  };
+
   if (statut === 'refuse') {
     return (
       <main className="page-jeu page-jeu--refus">
@@ -281,8 +290,13 @@ export default function Game() {
               setSauvegarde(null);
               setFenetre({ type: 'sauver' });
             }}
+            disabled={Boolean(fin)}
           >
             Sauvegarder
+          </button>
+          <button type="button" className="bandeau-tour__quitter" onClick={() => setFenetre({ type: 'quitter' })}>
+            <DoorOpen size={17} aria-hidden="true" />
+            Quitter
           </button>
         </nav>
         {statut !== 'connecte' && (
@@ -457,27 +471,19 @@ export default function Game() {
           nomPropose={`${etat?.fiche?.nom ?? hote?.titre ?? 'Partie'}, ${lieuNom}`}
           resultat={sauvegarde}
           estHote={estHote}
-          gameId={gameId ?? ''}
-          terminee={Boolean(fin)}
           onSauvegarder={sauvegarder}
           onFermer={() => setFenetre(null)}
         />
       )}
+      {fenetre?.type === 'quitter' && (
+        <ModaleConfirmation titre="Quitter la partie" action="Quitter" onConfirmer={quitter} onFermer={() => setFenetre(null)}>
+          {fin
+            ? 'L’histoire est terminée : il n’y a rien à perdre.'
+            : 'Ton héros attendra ton retour tant qu’il reste un joueur dans la partie.'}
+        </ModaleConfirmation>
+      )}
       {fin && !finLue && (
-        <EcranFin
-          fin={fin}
-          monId={monId}
-          onRelire={() => setFinLue(true)}
-          onReprendre={
-            fin.resultat === 'defaite' && estHote
-              ? () => {
-                  setFinLue(true);
-                  setSauvegarde(null);
-                  setFenetre({ type: 'sauver' });
-                }
-              : undefined
-          }
-        />
+        <EcranFin fin={fin} monId={monId} onRelire={() => setFinLue(true)} onQuitter={quitter} />
       )}
       {fin && finLue && (
         <button type="button" className="page-jeu__fin" onClick={() => setFinLue(false)}>

@@ -41,9 +41,13 @@ async function saveGame(game) {
   );
 }
 
+async function deleteGame(gameId) {
+  await pool.query('DELETE FROM games WHERE game_id = $1', [gameId]);
+}
+
 async function loadGames() {
   const { rows } = await pool.query('SELECT state FROM games ORDER BY updated_at');
   return rows.map((row) => row.state);
 }
 
-module.exports = { pool, initGamesTable, saveGame, loadGames, setPassword };
+module.exports = { pool, initGamesTable, saveGame, deleteGame, loadGames, setPassword };

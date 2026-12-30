@@ -7,6 +7,7 @@ import { UniverseCard } from '../composants/UniversCard';
 import { Figurine, SceneTheatre } from '../composants/jeu/Dessins';
 import { useJoueur } from '../context/JoueurContext';
 import type { Joueur } from '../context/JoueurContext';
+import { cheminPartie } from '../context/multi/games';
 import { universeList } from '../context/multi/universe';
 import { useTitrePage } from '../utils/useTitrePage';
 import '../css/multi/game.css';
@@ -44,7 +45,7 @@ function AccueilJoueur({ joueur }: { joueur: Joueur }) {
       {modaleOuverte && (
         <ModaleRejoindrePartie
           onFermer={() => setModaleOuverte(false)}
-          onRejointe={(partie) => navigate(`/univers/${partie.universeId}/partie/${partie.gameId}`)}
+          onRejointe={(partie) => navigate(cheminPartie(partie))}
         />
       )}
     </div>

@@ -1,7 +1,7 @@
 /** Règles du volet social : qui peut ajouter, écrire ou inviter qui. */
 const repo = require('./repo');
 const { sendTo, statusOf } = require('./presence');
-const { getGame, isMember, joinGame } = require('../game/gameRegistry');
+const { getGame, isMember, isParticipant, joinGame, activeGameOf, playingElsewhere } = require('../game/gameRegistry');
 const { cleanText, cleanId } = require('../security/validate');
 const { limits } = require('../security/rateLimit');
 const { getStats, getHistory } = require('../db/statsRepo');
@@ -20,9 +20,17 @@ const slow = (quota) => no(`Doucement ! Réessaie dans ${quota.retryAfter} s.`, 
 function liveInvitations(rows, userId) {
   return rows.flatMap((i) => {
     const game = getGame(i.gameId);
-    if (!game || game.playerIds.length >= game.maxPlayers || isMember(i.gameId, userId)) return [];
+    if (!game || isMember(i.gameId, userId)) return [];
+    const open = game.lobby?.started ? isParticipant(i.gameId, userId) : game.playerIds.length < game.maxPlayers;
+    if (!open) return [];
     return [{ ...i, titre: game.titre, mode: game.mode, places: game.maxPlayers - game.playerIds.length }];
   });
+}
+
+/** La partie où ce joueur est inscrit : le site lui propose d'y revenir ou de la quitter. */
+function currentGame(userId) {
+  const game = activeGameOf(userId);
+  return game && { gameId: game.gameId, titre: game.titre, mode: game.mode, universeId: game.universeId, enCours: Boolean(game.lobby?.started) };
 }
 
 async function socialState(userId) {
@@ -39,6 +47,7 @@ async function socialState(userId) {
     bloques,
     conversations,
     invitations: liveInvitations(invitations, userId),
+    partie: currentGame(userId),
   };
 }
 
@@ -153,7 +162,8 @@ async function inviteToGame(userId, { gameId, userId: to }) {
   const target = cleanId(to);
   if (!game || !isMember(game.gameId, userId)) return no('Partie introuvable.', 404);
   if (game.mode === 'solo') return no('Une partie solo se joue seul.');
-  if (game.playerIds.length >= game.maxPlayers) return no('La partie est complète.');
+  if (game.lobby?.started && !isParticipant(game.gameId, target)) return no('La partie a déjà commencé.');
+  if (!game.lobby?.started && game.playerIds.length >= game.maxPlayers) return no('La partie est complète.');
   if (!target || !(await repo.areFriends(userId, target))) return no('Tu ne peux inviter que tes amis.', 403);
   if (isMember(game.gameId, target)) return no('Ce joueur est déjà dans la partie.');
   await repo.invite(game.gameId, userId, target);
@@ -164,6 +174,9 @@ async function inviteToGame(userId, { gameId, userId: to }) {
 /** Accepter vaut mot de passe : un membre de la table a ouvert la porte. */
 async function answerInvitation(userId, gameId, accept) {
   const game = getGame(cleanId(gameId));
+  // Vérifié avant de consommer l'invitation : il pourra l'accepter après avoir quitté l'autre partie.
+  const elsewhere = accept && game && playingElsewhere(userId, game.gameId);
+  if (elsewhere) return elsewhere;
   const invitation = game && (await repo.takeInvitation(userId, game.gameId));
   if (!invitation) return no('Cette invitation n’existe plus.', 404);
   if (!accept) {
@@ -176,7 +189,8 @@ async function answerInvitation(userId, gameId, accept) {
   }
   const joined = await joinGame(game.gameId, userId, null, { invited: true });
   await refresh(userId);
-  return joined.ok ? { ok: true, gameId: game.gameId, enCours: Boolean(game.lobby?.started) } : no('La partie est complète.', 409);
+  if (!joined.ok) return no(joined.error === 'Game is full.' ? 'La partie est complète.' : joined.error, 409);
+  return { ok: true, gameId: game.gameId, universeId: game.universeId, enCours: Boolean(game.lobby?.started) };
 }
 
 /** Prévient la table qu'une sauvegarde vient d'être reprise par l'hôte. */

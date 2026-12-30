@@ -19,7 +19,7 @@ const {
   appendCombatLog,
 } = require('../game/gameRegistry');
 const { broadcast, broadcastEach, eachSocket } = require('./rooms');
-const { watchAbsence } = require('./absence');
+const { settleTable, refreshPlayers } = require('./table');
 const { limits } = require('../security/rateLimit');
 const { cleanText, MAX_ACTION } = require('../security/validate');
 
@@ -159,7 +159,10 @@ async function onMessage(ws, raw) {
         broadcast(gameId, result.start.turn);
       }
     }
-    if (!result.already) autosave(gameId);
+    if (!result.already) {
+      autosave(gameId);
+      refreshPlayers(...getGame(gameId).playerIds);
+    }
     return;
   }
 
@@ -197,7 +200,7 @@ async function onMessage(ws, raw) {
       return;
     }
     broadcast(gameId, advanced.state);
-    watchAbsence(gameId);
+    settleTable(gameId);
     return;
   }
 
@@ -282,6 +285,7 @@ async function onMessage(ws, raw) {
     if (result.fin) {
       await closeGame(gameId);
       broadcast(gameId, toEndState(getGame(gameId)));
+      refreshPlayers(...getGame(gameId).playerIds);
     }
   } catch (err) {
     // Le détail reste dans les journaux : il contient des adresses internes.
@@ -296,7 +300,7 @@ async function onMessage(ws, raw) {
     }
     // Toute la table : un objet ramassé disparaît aussi du décor des autres.
     broadcastEach(gameId, (id) => toPlayerState(gameId, id));
-    watchAbsence(gameId);
+    settleTable(gameId);
   }
 }
 

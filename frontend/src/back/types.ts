@@ -11,6 +11,14 @@ export interface JoueurPublic {
   presence: Presence;
 }
 
+// Lobby ou partie où le joueur est inscrit en ce moment.
+export interface PartieEnCours {
+  gameId: string;
+  titre: string;
+  universeId: UniverseId | null;
+  enCours: boolean;
+}
+
 export interface Demande {
   id: string;
   joueur: JoueurPublic;

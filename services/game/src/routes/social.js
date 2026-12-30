@@ -4,6 +4,7 @@ const service = require('../social/service');
 const { getStats, getHistory } = require('../db/statsRepo');
 const { limits } = require('../security/rateLimit');
 const { cleanText } = require('../security/validate');
+const { settleTable } = require('../ws/table');
 
 function registerSocialRoutes(app, { requireAuth, tooMany }) {
   /** Enveloppe commune : identité vérifiée, erreurs prévues traduites, les autres journalisées. */
@@ -52,7 +53,11 @@ function registerSocialRoutes(app, { requireAuth, tooMany }) {
   route('post', '/conversations/:id/leave', (req) => service.leaveGroup(req.userId, req.params.id));
 
   route('post', '/invitations', (req) => service.inviteToGame(req.userId, req.body || {}));
-  route('post', '/invitations/:gameId/accept', (req) => service.answerInvitation(req.userId, req.params.gameId, true));
+  route('post', '/invitations/:gameId/accept', async (req) => {
+    const answer = await service.answerInvitation(req.userId, req.params.gameId, true);
+    if (answer.ok) settleTable(answer.gameId);
+    return answer;
+  });
   route('post', '/invitations/:gameId/decline', (req) => service.answerInvitation(req.userId, req.params.gameId, false));
 }
 

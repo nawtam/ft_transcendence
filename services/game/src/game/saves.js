@@ -1,8 +1,8 @@
 /** Sauvegarder, recharger et terminer une partie. */
 const repo = require('../db/savesRepo');
 const { recordMatch } = require('../db/statsRepo');
-const { STATE_FORMAT, getSession, getWorld, getParty, exportState, importState } = require('./sessionStore');
-const { getGame, restoreGame, advanceTurn } = require('./gameRegistry');
+const { STATE_FORMAT, getSession, getWorld, getParty, getActiveParty, exportState, importState } = require('./sessionStore');
+const { getGame, restoreGame, advanceTurn, activeGameOf } = require('./gameRegistry');
 const { WORLD, OBJECTIVE, get, nameOf, placeName } = require('./content');
 const { activeSteps } = require('./quests');
 const { cleanText } = require('../security/validate');
@@ -75,6 +75,7 @@ async function saveNow(gameId, userId, name) {
 
 /** Remet la table dans l'état de la sauvegarde. Le propriétaire a déjà été vérifié par la requête. */
 async function loadSave(userId, saveId) {
+  if (activeGameOf(userId)) return { ok: false, status: 409, error: 'Tu es déjà dans une partie. Quitte-la avant de reprendre une sauvegarde.' };
   const save = await repo.getSave(String(userId), saveId);
   if (!save) return { ok: false, status: 404, error: 'Sauvegarde introuvable.' };
   if (save.format > STATE_FORMAT) return { ok: false, status: 409, error: 'Cette sauvegarde vient d’une version plus récente du jeu.' };
@@ -112,7 +113,7 @@ async function closeGame(gameId) {
       mode: game.mode,
       winnerId: winners[0] || null,
       seconds: world.secondes,
-      players: getParty(gameId).map(({ userId, player }) => ({
+      players: getActiveParty(gameId).map(({ userId, player }) => ({
         userId,
         characterId: player.personnageId,
         characterName: get('character', player.personnageId)?.name || 'Aventurier',

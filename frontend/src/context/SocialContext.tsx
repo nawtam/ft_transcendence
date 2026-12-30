@@ -3,7 +3,8 @@ import type { ReactNode } from 'react';
 import * as apiAmis from '../back/amis';
 import * as apiMessages from '../back/messages';
 import * as apiNotifications from '../back/notifications';
-import type { Conversation, Demande, JoueurPublic, Notification } from '../back/types';
+import type { Conversation, Demande, JoueurPublic, Notification, PartieEnCours } from '../back/types';
+import { ouvrirSocial } from '../connexion/partie';
 import { useJoueur } from './JoueurContext';
 
 // Amis, messages et notifications : partagés entre le header (compteurs), la
@@ -17,6 +18,8 @@ interface SocialContextType {
   notifications: Notification[];
   messagesNonLus: number;
   notificationsNonLues: number;
+  // La partie où le compte est inscrit : une seule à la fois.
+  partie: PartieEnCours | null;
   // Renvoie le pseudo exact du joueur, ou lève une erreur affichable.
   envoyerDemande: (pseudo: string) => Promise<string>;
   accepterDemande: (id: string) => Promise<void>;
@@ -41,6 +44,7 @@ export function SocialProvider({ children }: { children: ReactNode }) {
   const [bloques, setBloques] = useState<JoueurPublic[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [partie, setPartie] = useState<PartieEnCours | null>(null);
 
   const chargerRelations = useCallback(async () => {
     const [a, d, b] = await Promise.all([apiAmis.getAmis(), apiAmis.getDemandes(), apiAmis.getBloques()]);
@@ -72,6 +76,19 @@ export function SocialProvider({ children }: { children: ReactNode }) {
       .catch((err) => console.error('Chargement social impossible', err))
       .finally(() => setPret(true));
   }, [joueurId, chargerRelations, chargerConversations, chargerNotifications]);
+
+  useEffect(() => {
+    if (!joueurId) return;
+    const lien = ouvrirSocial({
+      surMessage: (donnees) => {
+        if (donnees.type === 'social_state') setPartie(donnees.partie ?? null);
+      },
+    });
+    return () => {
+      lien.fermer();
+      setPartie(null);
+    };
+  }, [joueurId]);
 
   const actions = useMemo(() => {
     // Fait l'action, puis relit ce qu'elle a pu changer.
@@ -106,9 +123,10 @@ export function SocialProvider({ children }: { children: ReactNode }) {
       notifications,
       messagesNonLus: conversations.reduce((total, c) => total + c.nonLus, 0),
       notificationsNonLues: notifications.filter((n) => !n.lue).length,
+      partie,
       ...actions,
     }),
-    [pret, amis, demandes, bloques, conversations, notifications, actions],
+    [pret, amis, demandes, bloques, conversations, notifications, partie, actions],
   );
 
   return <SocialContext.Provider value={valeur}>{children}</SocialContext.Provider>;

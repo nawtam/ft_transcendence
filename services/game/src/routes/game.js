@@ -5,6 +5,7 @@ const { validatePoints } = require('../game/setup');
 const { cleanText, cleanId } = require('../security/validate');
 const { autosave, listSaves, loadSave, renameSave, deleteSave } = require('../game/saves');
 const { broadcastFullState } = require('../ws/onMessage');
+const { refreshPlayers } = require('../ws/table');
 const { limits } = require('../security/rateLimit');
 
 const content = {
@@ -29,13 +30,16 @@ function registerGameRoutes(app, { requireAuth, tooMany, onLoaded }) {
       const spread = validatePoints(points);
       if (!spread.ok) return res.status(400).json({ error: spread.error });
 
-      const { game } = await createGame({ mode: 'solo', hostUserId: req.userId, titre: cleanText(titre, 60) || 'Aventure solo', universeId: WORLD.slug });
+      const created = await createGame({ mode: 'solo', hostUserId: req.userId, titre: cleanText(titre, 60) || 'Aventure solo', universeId: WORLD.slug });
+      if (!created.ok) return res.status(created.status || 400).json({ error: created.error });
+      const { game } = created;
       ensureLobbyPlayer(game, req.userId, req.username);
       setLobbyPick(game.gameId, req.userId, character, spread.value);
       setLobbyReady(game.gameId, req.userId, true);
       const started = startLobby(game.gameId, req.userId);
       if (!started.ok) return res.status(400).json({ error: started.error });
       await autosave(game.gameId);
+      refreshPlayers(req.userId);
       return res.status(201).json(toPublicGame(game, req.userId));
     } catch (err) {
       return next(err);

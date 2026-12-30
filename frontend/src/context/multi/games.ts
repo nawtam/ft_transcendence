@@ -22,14 +22,21 @@ export interface Game {
   titre: string;
   // Id
   hote: string;
-  // null tant que l'API ne renvoie pas `hostUsername`
+  // null pour une partie sur invitation où l'on n'est pas
   hotePseudo: string | null;
   mode: GameMode;
   visibilite: GameVisibility;
   joueursActuels: number;
   joueursMax: number;
   playerIds: string[];
+  demarree: boolean;
+  // Partie quittée en cours de route : la place est gardée
+  peutRevenir: boolean;
 }
+
+/** Où aller pour y être : le lobby, ou directement la partie si elle est lancée. */
+export const cheminPartie = (partie: { gameId: string; universeId?: string | null; demarree: boolean }) =>
+  `/univers/${partie.universeId || 'medieval'}/partie/${partie.gameId}${partie.demarree ? '/jouer' : ''}`;
 
 const API = '/api/game';
 
@@ -38,7 +45,8 @@ type GameApi = {
   mode: GameMode;
   maxPlayers: number;
   hostUserId: string;
-  hostUsername?: string | null;
+  hostName?: string | null;
+  peutRevenir?: boolean;
   // true une fois la partie lancée
   started?: boolean;
   visibilite: GameVisibility;
@@ -55,12 +63,14 @@ function mapGame(raw: GameApi, universeIdFallback?: string): Game {
     universeId: raw.universeId || universeIdFallback || 'medieval',
     titre: raw.titre || `Partie ${raw.gameId}`,
     hote: raw.hostUserId,
-    hotePseudo: raw.hostUsername || null,
+    hotePseudo: raw.hostName || null,
     mode: raw.mode,
     visibilite: raw.visibilite,
     joueursActuels: raw.playerIds?.length ?? 0,
     joueursMax: raw.maxPlayers,
     playerIds: raw.playerIds ?? [],
+    demarree: Boolean(raw.started),
+    peutRevenir: Boolean(raw.peutRevenir),
   };
 }
 
@@ -72,14 +82,16 @@ export interface NouvellePartie {
   password?: string;
 }
 
+// Les tables à rejoindre, et d'abord celles du joueur : la sienne, ou celles où il peut revenir.
 export async function getGamesByUniverse(universeId: string): Promise<Game[]> {
   const res = await apiFetch(`${API}/games`);
   if (!res.ok) throw new Error(await lireErreur(res));
   const data = await res.json();
   return (data.games as GameApi[])
-    .filter((g) => g.mode in modeLabels && !g.started)
+    .filter((g) => g.mode in modeLabels)
     .map((g) => mapGame(g, universeId))
-    .filter((g) => g.universeId === universeId);
+    .filter((g) => g.universeId === universeId)
+    .sort((a, b) => Number(b.demarree) - Number(a.demarree));
 }
 
 export async function getGameById(
@@ -125,6 +137,17 @@ export async function rejoindrePartie(
   });
   if (!res.ok) throw new Error(await lireErreur(res));
   return mapGame(await res.json(), options.universeId);
+}
+
+// Libère la place, au lobby comme en jeu, et ferme les autres fenêtres ouvertes sur la partie.
+export async function quitterPartie(gameId: string): Promise<void> {
+  const res = await apiFetch(`${API}/games/${encodeURIComponent(gameId)}/leave`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  // 404 : il n'y était déjà plus.
+  if (!res.ok && res.status !== 404) throw new Error(await lireErreur(res));
 }
 
 export async function rejoindreParCode(

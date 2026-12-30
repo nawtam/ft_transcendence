@@ -8,6 +8,7 @@ const jwt = require('jsonwebtoken');
 const WebSocket = require('ws');
 
 process.env.ABSENCE_MS = '150';
+process.env.LOBBY_ABSENCE_MS = '400';
 delete process.env.SKIP_JWT;
 delete process.env.VAULT_ROLE_ID;
 
@@ -16,8 +17,8 @@ const stub = (file, exports) => {
   require.cache[id] = { id, filename: id, loaded: true, exports };
 };
 const nothing = async () => ({ rows: [], rowCount: 0 });
-stub('../src/db/gamesRepo', { pool: { query: nothing }, initGamesTable: nothing, loadGames: async () => [], saveGame: nothing, setPassword() {} });
-stub('../src/db/sessionRepo', { initSessionTables: nothing, loadSessions: async () => ({ worlds: [], players: [] }), saveWorld: nothing, savePlayer: nothing, deletePlayers: nothing });
+stub('../src/db/gamesRepo', { pool: { query: nothing }, initGamesTable: nothing, loadGames: async () => [], saveGame: nothing, deleteGame: nothing, setPassword() {} });
+stub('../src/db/sessionRepo', { initSessionTables: nothing, loadSessions: async () => ({ worlds: [], players: [] }), saveWorld: nothing, savePlayer: nothing, deletePlayers: nothing, deletePlayer: nothing, deleteWorld: nothing });
 let asked = 0;
 stub('../src/ia/client', {
   interpret: async () => { asked += 1; return { intention: null }; },
@@ -141,6 +142,88 @@ test('le tour d’un joueur parti passe au suivant', async () => {
   await pause(350);
   assert.equal(two.last('turn_state').currentTurnUserId, '51');
   two.ws.close();
+});
+
+test('quitter un lobby en sort vraiment, et l’hôte passe la main', async () => {
+  const game = await (await call(70, 'POST', '/games', { mode: 'cooperatif', maxPlayers: 3 })).json();
+  assert.equal((await call(71, 'POST', `/games/${game.gameId}/join`, {})).status, 200);
+  const [one, two] = [await connect(game.gameId, { id: 70 }), await connect(game.gameId, { id: 71 })];
+  assert.equal((await call(72, 'POST', `/games/${game.gameId}/leave`, {})).status, 404, 'on ne quitte pas une partie où l’on n’est pas');
+  assert.equal((await call(70, 'POST', `/games/${game.gameId}/leave`, {})).status, 200);
+  assert.equal(await one.closed, 1008);
+  assert.equal(one.last('lobby_left').raison, 'quitte');
+  const lobby = two.last('lobby_state');
+  assert.deepEqual([lobby.players.map((p) => p.id), lobby.hostUserId], [['71'], '71']);
+  assert.equal(await (await connect(game.gameId, { id: 70 })).closed, 1008, 'la porte est refermée');
+
+  assert.equal((await call(71, 'POST', `/games/${game.gameId}/leave`, {})).status, 200);
+  assert.equal((await call(71, 'GET', `/games/${game.gameId}`)).status, 404, 'un lobby vide disparaît');
+});
+
+test('un compte ne joue qu’une partie à la fois', async () => {
+  const mine = await (await call(80, 'POST', '/games', { mode: 'cooperatif', maxPlayers: 3 })).json();
+  const other = await (await call(81, 'POST', '/games', { mode: 'cooperatif', maxPlayers: 3 })).json();
+  assert.equal((await call(80, 'POST', '/games', { mode: 'cooperatif', maxPlayers: 3 })).status, 409);
+  assert.equal((await call(80, 'POST', '/solo', { personnageId: 'morvan' })).status, 409);
+  assert.equal((await call(80, 'POST', `/games/${other.gameId}/join`, {})).status, 409);
+  assert.equal((await call(80, 'POST', `/games/${mine.gameId}/join`, {})).status, 200, 'revenir dans la sienne reste possible');
+  await call(80, 'POST', `/games/${mine.gameId}/leave`, {});
+  assert.equal((await call(80, 'POST', `/games/${other.gameId}/join`, {})).status, 200);
+
+  // Des demandes simultanées n'ouvrent pas deux parties, même avec un mot de passe long à calculer.
+  const burst = await Promise.all([1, 2, 3, 4].map(() => call(82, 'POST', '/games', { mode: 'cooperatif', maxPlayers: 2, visibilite: 'prive', password: 'sésame' })));
+  assert.deepEqual(burst.map((r) => r.status).sort(), [201, 409, 409, 409]);
+});
+
+test('lobby : une page fermée libère la place, une page rechargée la garde', async () => {
+  const game = await (await call(90, 'POST', '/games', { mode: 'cooperatif', maxPlayers: 3 })).json();
+  assert.equal((await call(91, 'POST', `/games/${game.gameId}/join`, {})).status, 200);
+  const host = await connect(game.gameId, { id: 90 });
+  const first = await connect(game.gameId, { id: 91 });
+  first.ws.close();
+  await pause(150);
+  const again = await connect(game.gameId, { id: 91 });
+  await pause(500);
+  assert.equal(host.last('lobby_state').players.length, 2, 'revenu à temps');
+  again.ws.close();
+  await pause(550);
+  assert.deepEqual(host.last('lobby_state').players.map((p) => p.id), ['90']);
+  assert.equal((await call(91, 'POST', '/games', { mode: 'cooperatif', maxPlayers: 2 })).status, 201, 'il peut jouer ailleurs');
+  host.ws.close();
+});
+
+test('en jeu : on quitte, on revient avec son état, et personne d’autre n’entre', async () => {
+  const ids = [100, 101, 102];
+  const game = await (await call(100, 'POST', '/games', { mode: 'cooperatif', maxPlayers: 4 })).json();
+  for (const id of [101, 102]) await call(id, 'POST', `/games/${game.gameId}/join`, {});
+  const links = [];
+  for (const id of ids) links.push(await connect(game.gameId, { id }));
+  for (const link of links) link.send({ type: 'lobby_ready', ready: true });
+  await pause(60);
+  links[0].send({ type: 'lobby_start' });
+  await pause(60);
+  links[0].send({ type: 'action', message: 'je vais à la forge' });
+  await pause(120);
+  links[0].send({ type: 'turn_sync' });
+  await pause(60);
+  const before = links[0].last('player_state');
+  assert.equal(before.location, 'forge');
+
+  assert.equal((await call(100, 'POST', `/games/${game.gameId}/leave`, {})).status, 200);
+  assert.equal(links[1].last('turn_state').currentTurnUserId, '101', 'la main passe au suivant');
+  assert.equal(links[1].last('turn_state').tour, 1);
+  assert.deepEqual(links[1].last('party_state').players.map((p) => p.id), ['101', '102']);
+  assert.equal((await call(103, 'POST', `/games/${game.gameId}/join`, {})).status, 400, 'un inconnu n’entre pas en cours de partie');
+  assert.ok(!(await (await call(103, 'GET', '/games')).text()).includes(game.gameId));
+  const listed = (await (await call(100, 'GET', '/games')).json()).games.find((g) => g.gameId === game.gameId);
+  assert.equal(listed.peutRevenir, true);
+
+  assert.equal((await call(100, 'POST', `/games/${game.gameId}/join`, {})).status, 200);
+  const back = await connect(game.gameId, { id: 100 });
+  back.send({ type: 'turn_sync' });
+  await pause(60);
+  assert.deepEqual([back.last('player_state').location, back.last('player_state').fiche.nom], ['forge', before.fiche.nom]);
+  for (const link of [links[1], links[2], back]) link.ws.close();
 });
 
 test('trois joueurs : chacun joue à son tour et tous voient le même état', async () => {

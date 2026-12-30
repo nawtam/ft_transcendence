@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import RequireAuth from './composants/RequireAuth'
 import Header from './composants/Header'
 import Footer from './composants/Footer'
+import RappelPartie from './composants/RappelPartie'
 
 import Home from './pages/Home'
 import Connexion from './pages/Connexion'
@@ -34,6 +35,7 @@ function App() {
   return (
     <>
     {!enJeu && <Header />}
+    <RappelPartie />
     <div className="contenu-app">
     <Routes>
       <Route path="/" element={<Home />} />

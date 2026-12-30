@@ -6,8 +6,8 @@ const { hydrateSessions, DEFAULT_USER_ID, DEFAULT_GAME_ID } = require('./game/se
 const { initSessionTables, loadSessions } = require('./db/sessionRepo');
 const { verifyJwtFromUrl, verifyJwtFromRequest, parseParams, isJwtSkipped, setPublicKey } = require('./ws/verifyJwt');
 const { joinRoom, leaveRoom, broadcast } = require('./ws/rooms');
-const { watchAbsence } = require('./ws/absence');
-const {createGame, getGame, listGames, joinGame, toPublicGame, isMember, ensureLobbyPlayer, toLobbyState, hydrateGames, persist} = require('./game/gameRegistry');
+const { quitTable, settleTable, refreshPlayers } = require('./ws/table');
+const { createGame, getGame, listGames, joinGame, toPublicGame, isMember, isParticipant, ensureLobbyPlayer, toLobbyState, toPartyState, hydrateGames, keepOneGameEach, persist } = require('./game/gameRegistry');
 const { pool, initGamesTable, loadGames, setPassword } = require('./db/gamesRepo');
 const { isAllowedOrigin } = require('./security/origin');
 const { limits } = require('./security/rateLimit');
@@ -75,9 +75,11 @@ app.post('/games', requireAuth, async (req, res, next) => {
 		}
 		const result = await createGame({ ...input.value, hostUserId: req.userId });
 		if (!result.ok) {
-			return res.status(400).json({ error: result.error });
+			return res.status(result.status || 400).json({ error: result.error });
 		}
 		ensureLobbyPlayer(result.game, req.userId, req.username);
+		settleTable(result.game.gameId);
+		refreshPlayers(req.userId);
 		res.status(201).json(toPublicGame(result.game, req.userId));
 	} catch (err) {
 		next(err);
@@ -104,19 +106,27 @@ app.post('/games/:gameId/join', requireAuth, async (req, res, next) => {
 		}
 		// Compté avant la vérification, sinon des essais lancés en parallèle passeraient tous.
 		const game = getGame(gameId);
-		const passwordNeeded = game?.visibilite === 'prive' && !isMember(gameId, req.userId);
+		const passwordNeeded = game?.visibilite === 'prive' && !isParticipant(gameId, req.userId);
 		if (passwordNeeded) limits.joinFailure.take(key);
 
 		const result = await joinGame(gameId, req.userId, req.body?.password ?? null);
 		if (!result.ok) {
-			const status = result.error === 'Game not found.' ? 404 : 400;
+			const status = result.error === 'Game not found.' ? 404 : result.status || 400;
 			return res.status(status).json({ error: result.error });
 		}
 		limits.joinFailure.reset(key);
+		settleTable(gameId);
+		refreshPlayers(req.userId);
 		res.json(toPublicGame(result.game, req.userId));
 	} catch (err) {
 		next(err);
 	}
+});
+
+app.post('/games/:gameId/leave', requireAuth, (req, res) => {
+	const left = quitTable(req.params.gameId, req.userId);
+	if (!left.ok) return res.status(left.status).json({ error: left.error });
+	return res.json({ ok: true });
 });
 
 registerGameRoutes(app, {
@@ -216,6 +226,8 @@ wss.on('connection', (ws, req) => {
 
 	joinRoom(gameId, ws);
 	broadcast(gameId, toLobbyState(game));
+	if (game.lobby.started) broadcast(gameId, toPartyState(game));
+	settleTable(gameId);
 
 	ws.on('message', (raw) => {
 		onMessage(ws, raw).catch((err) => {
@@ -225,7 +237,7 @@ wss.on('connection', (ws, req) => {
 
 	ws.on('close', () => {
 		leaveRoom(gameId, ws);
-		watchAbsence(gameId);
+		settleTable(gameId);
 	});
 });
 
@@ -254,6 +266,9 @@ async function start() {
 	const [rows, sessions] = await Promise.all([loadGames(), loadSessions()]);
 	hydrateGames(rows);
 	hydrateSessions(sessions);
+	keepOneGameEach();
+	// Personne n'est encore connecté : les lobbies oubliés se vident, les autres joueurs reviennent.
+	for (const { gameId } of rows) settleTable(gameId);
 	server.listen(3001, () => console.log('game listening on 3001'));
 }
 

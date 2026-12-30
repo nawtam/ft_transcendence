@@ -243,6 +243,48 @@
   font-weight: 400;
 }
 
+.page-lobby__sortie {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+  font-style: normal;
+}
+
+/* Une vraie porte de sortie : elle libère la place, contrairement à un simple lien de retour. */
+.bouton-quitter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 42px;
+  margin-bottom: 1.25rem;
+  padding: 0.45rem 1.1rem 0.45rem 0.85rem;
+  border: 1px solid var(--danger-50);
+  border-radius: 8px;
+  background-color: rgba(28, 20, 14, 0.72);
+  color: var(--color-danger);
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+.bouton-quitter svg {
+  transition: transform 0.2s ease;
+}
+.bouton-quitter:hover:not(:disabled) {
+  border-color: var(--color-danger);
+  background-color: var(--danger-15);
+}
+.bouton-quitter:hover:not(:disabled) svg {
+  transform: translateX(3px);
+}
+.bouton-quitter:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+
 .page-lobby__coupure {
   display: flex;
   align-items: center;

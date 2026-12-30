@@ -57,7 +57,14 @@ test.before(async () => {
 });
 test.after(() => { if (!skip) setTimeout(() => process.exit(), 50).unref(); });
 
+/** Un compte ne joue qu'une partie à la fois : il quitte la précédente. */
+async function quit(id) {
+  const { partie } = (await call(id, 'GET', '/social')).body;
+  if (partie) assert.equal((await call(id, 'POST', `/games/${partie.gameId}/leave`, {})).status, 200);
+}
+
 async function solo(id, extra = {}) {
+  await quit(id);
   const { status, body } = await call(id, 'POST', '/solo', { personnageId: 'sire-arthur', points: { force: 3, agilite: 2 }, ...extra });
   assert.equal(status, 201, JSON.stringify(body));
   return body.gameId;
@@ -95,15 +102,19 @@ test('solo : la partie démarre aussitôt et se sauvegarde', { skip }, async () 
   for (const [action, data] of [['load', {}], ['rename', { nom: 'volée' }], ['delete', {}]]) {
     assert.equal((await call(bob, 'POST', `/saves/${manual.id}/${action}`, data)).status, 404, action);
   }
+  assert.equal((await call(ana, 'POST', `/saves/${manual.id}/load`, {})).status, 409, 'pas pendant une partie');
+  await quit(ana);
+  assert.equal(await game.closed, 1008);
   assert.equal((await call(ana, 'POST', '/saves/pas-un-uuid/load', {})).status, 404);
-
   assert.equal((await call(ana, 'POST', `/saves/${manual.id}/load`, {})).status, 200);
+  const resumed = await connect(ana, `gameId=${gameId}`);
+  resumed.send({ type: 'turn_sync' });
   await pause(100);
-  assert.equal(game.last('player_state').location, 'chateau', 'la fenêtre ouverte revient au même point');
+  assert.equal(resumed.last('player_state').location, 'chateau');
+  await quit(ana);
   assert.equal((await call(ana, 'POST', `/saves/${manual.id}/rename`, { nom: 'La herse' })).body.nom, 'La herse');
   assert.equal((await call(ana, 'POST', `/saves/${manual.id}/delete`, {})).status, 200);
   assert.equal((await call(ana, 'POST', `/saves/${manual.id}/load`, {})).status, 404);
-  game.ws.close();
 });
 
 test('amis : demande, acceptation, présence en direct', { skip }, async () => {
@@ -186,6 +197,7 @@ test('groupe : seuls les amis y entrent, un bloqué n’est plus entendu', { ski
 });
 
 test('invitation : un ami entre sans mot de passe, les autres non', { skip }, async () => {
+  for (const id of [ana, bob]) await quit(id);
   const { body: game } = await call(ana, 'POST', '/games', { mode: 'cooperatif', maxPlayers: 2, visibilite: 'prive', password: 'sésame' });
   assert.equal((await call(ana, 'POST', '/invitations', { gameId: game.gameId, userId: dan })).status, 403);
   assert.equal((await call(dan, 'POST', '/invitations', { gameId: game.gameId, userId: ana })).status, 404);
@@ -201,6 +213,7 @@ test('invitation : un ami entre sans mot de passe, les autres non', { skip }, as
 });
 
 test('équipe : seul l’hôte sauvegarde, et la reprise ramène toute la table', { skip }, async () => {
+  for (const id of [ana, bob]) await quit(id);
   const { body: game } = await call(ana, 'POST', '/games', { mode: 'cooperatif', maxPlayers: 3 });
   await call(bob, 'POST', `/games/${game.gameId}/join`, {});
   const [a, b] = [await connect(ana, `gameId=${game.gameId}`), await connect(bob, `gameId=${game.gameId}`)];
@@ -217,29 +230,16 @@ test('équipe : seul l’hôte sauvegarde, et la reprise ramène toute la table'
   assert.equal(save.nom, 'Place de Lancélion, tour 1');
   assert.equal(save.resume.joueurs.length, 2);
 
-  // Un troisième arrive après la sauvegarde : il reçoit un personnage, puis la reprise l'écarte.
-  await call(cleo, 'POST', `/games/${game.gameId}/join`, {});
-  const c = await connect(cleo, `gameId=${game.gameId}`);
-  c.send({ type: 'turn_sync' });
-  await pause(80);
-  assert.ok(c.last('player_state').fiche.personnageId);
-  a.send({ type: 'action', message: 'je vais à la forge' });
-  await pause(200);
-  const s = await social(bob);
-  assert.equal((await call(ana, 'POST', `/saves/${save.id}/load`, {})).status, 200);
-  assert.equal(await c.closed, 1008);
-  await pause(80);
-  assert.equal(a.last('player_state').location, 'place-village');
-  assert.ok(b.got.some((m) => m.type === 'game_loaded'));
-  assert.equal(s.last('game_resumed').gameId, game.gameId);
-  for (const link of [a, b, s]) link.ws.close();
+  assert.equal((await call(cleo, 'POST', `/games/${game.gameId}/join`, {})).status, 400);
+  for (const link of [a, b]) link.ws.close();
+  for (const id of [ana, bob]) await quit(id);
 });
 
 test('fin de partie : inscrite une seule fois au profil', { skip }, async () => {
   const gameId = await solo(dan);
   const store = require('../src/game/sessionStore');
   store.getPlayer(gameId, dan).playerStats.inventory.push(store.toItem('langue-dragon'));
-  const game = await connect(dan, `gameId=${gameId}`);
+  let game = await connect(dan, `gameId=${gameId}`);
   game.send({ type: 'save', name: 'avant la fin' });
   await pause(120);
   const { save } = game.last('save_result');

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { rejoindrePartie, modeLabels } from '../context/multi/games';
+import { cheminPartie, rejoindrePartie, modeLabels } from '../context/multi/games';
 import type { Game, GameMode } from '../context/multi/games';
 import { useJoueurConnecte } from '../context/JoueurContext';
 import { Globe, Key, UserRound } from 'lucide-react';
@@ -21,7 +21,7 @@ export default function GameCard({ partie }: PartieCardProps) {
   const joueur = useJoueurConnecte();
   // Un joueur déjà inscrit peut revenir
   const dejaInscrit = partie.playerIds.map(String).includes(joueur.id);
-  const complet = !dejaInscrit && partie.joueursActuels >= partie.joueursMax;
+  const complet = !dejaInscrit && !partie.peutRevenir && partie.joueursActuels >= partie.joueursMax;
   const hote = partie.hote === joueur.id ? 'toi' : (partie.hotePseudo ?? `joueur n° ${partie.hote}`);
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState('');
@@ -33,8 +33,7 @@ export default function GameCard({ partie }: PartieCardProps) {
     setEnCours(true);
 
     try {
-      await rejoindrePartie(partie.gameId, { universeId: partie.universeId });
-      navigate(`/univers/${partie.universeId}/partie/${partie.gameId}`);
+      navigate(cheminPartie(await rejoindrePartie(partie.gameId, { universeId: partie.universeId })));
     } catch (err) {
       setErreur(err instanceof Error ? err.message : 'Impossible de rejoindre.');
       setEnCours(false);
@@ -66,7 +65,13 @@ export default function GameCard({ partie }: PartieCardProps) {
         </div>
 
         <button type="button" className="bouton" onClick={rejoindre} disabled={complet || enCours}>
-          {complet ? 'Complet' : dejaInscrit ? 'Revenir au lobby' : 'Rejoindre'}
+          {complet
+            ? 'Complet'
+            : partie.demarree
+              ? 'Revenir dans la partie'
+              : dejaInscrit
+                ? 'Revenir au lobby'
+                : 'Rejoindre'}
         </button>
       </footer>
     </article>

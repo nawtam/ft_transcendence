@@ -54,10 +54,6 @@ export interface Sauvegarde {
   majLe: string;
 }
 
-/** Sauvegardes d'une partie. Elles appartiennent à l'hôte : vide pour les autres. */
-export const listerSauvegardes = async (gameId: string) =>
-  (await lire<{ sauvegardes: Sauvegarde[] }>('/saves')).sauvegardes.filter((s) => s.gameId === gameId);
-
 /** Toute la table repart de cette sauvegarde : le serveur renvoie l'état à chacun. */
 export const chargerSauvegarde = (id: string) =>
   lire(`/saves/${encodeURIComponent(id)}/load`, {
@@ -94,6 +90,9 @@ const ATTENTES_MS = [1000, 2000, 4000, 8000, 15000];
 /** Connexion à une partie, partagée par le lobby et la page de jeu. */
 export const ouvrirPartie = (gameId: string, reactions: Reactions) =>
   ouvrirCanal(`gameId=${encodeURIComponent(gameId)}`, reactions);
+
+/** Canal du joueur, ouvert sur tout le site : amis, messages, invitations, partie en cours. */
+export const ouvrirSocial = (reactions: Reactions) => ouvrirCanal('canal=social', reactions);
 
 /** Coupure réseau : on revient tout seul. Session expirée : on la renouvelle, puis on revient. */
 function ouvrirCanal(parametres: string, { surOuverture, surMessage, surStatut }: Reactions): LienPartie {
