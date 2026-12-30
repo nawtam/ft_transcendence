@@ -6,11 +6,10 @@ import type { MessageRecu } from '../back/messages';
 import { appelerJeu } from '../back/client';
 import { versJoueur } from '../back/joueurs';
 import type { CarteJoueur } from '../back/joueurs';
-import type { Conversation, Demande, Fil, JoueurPublic, Notification, PartieEnCours, Presence } from '../back/types';
+import type { Annonce, Conversation, Demande, Fil, JoueurPublic, Notification, PartieEnCours, Presence } from '../back/types';
 import { ouvrirSocial } from '../connexion/partie';
 import type { LienPartie } from '../connexion/partie';
 import { useJoueur } from './JoueurContext';
-import type { UniverseId } from './multi/universe';
 
 // Amis, messages et invitations : partagés entre le header (compteurs), la barre latérale
 // de l'accueil, le lobby (invitations) et les pages dédiées. Le serveur pousse chaque
@@ -32,6 +31,10 @@ interface SocialContextType extends Etat {
   pret: boolean;
   messagesNonLus: number;
   notificationsNonLues: number;
+  // Arrivées à l'instant, à montrer par-dessus la page
+  annonces: Annonce[];
+  retirerAnnonce: (cle: string) => void;
+  marquerNotificationsLues: () => Promise<void>;
   // Messages chargés, par conversation
   fils: Record<string, Fil>;
   // Renvoie le pseudo exact du joueur, ou lève une erreur affichable.
@@ -64,8 +67,34 @@ interface EtatRecu {
   envoyees: (CarteJoueur & { date: string })[];
   bloques: CarteJoueur[];
   conversations: ConversationRecue[];
-  invitations: { gameId: string; universeId: UniverseId | null; titre: string; date: string; deId: string; de: string }[];
+  notifications: NotificationRecue[];
   partie: PartieEnCours | null;
+}
+
+interface NotificationRecue {
+  id: string;
+  type: 'demande_ami' | 'ami_accepte' | 'invitation' | 'groupe';
+  // Le joueur, la partie ou le groupe concerné
+  ref: string;
+  titre: string;
+  lue: boolean;
+  date: string;
+  deId: string;
+  de: string;
+}
+
+function versNotification({ id, type, ref, titre, lue, date, deId, de }: NotificationRecue): Notification {
+  const base = { id, lue, creeLe: date, joueur: { id: deId, pseudo: de } };
+  switch (type) {
+    case 'demande_ami':
+      return { ...base, type, demandeId: ref };
+    case 'ami_accepte':
+      return { ...base, type };
+    case 'invitation':
+      return { ...base, type, gameId: ref, titrePartie: titre };
+    case 'groupe':
+      return { ...base, type, groupeId: ref, nom: titre };
+  }
 }
 
 const versConversation = ({ titre, ...c }: ConversationRecue, monId: string): Conversation => ({
@@ -80,31 +109,12 @@ function versEtat(recu: EtatRecu, monId: string): Etat {
     sens,
     creeLe: carte.date,
   });
-  const recues = recu.recues.map(versDemande('recue'));
   return {
     amis: recu.amis.map(versJoueur),
-    demandes: [...recues, ...recu.envoyees.map(versDemande('envoyee'))],
+    demandes: [...recu.recues.map(versDemande('recue')), ...recu.envoyees.map(versDemande('envoyee'))],
     bloques: recu.bloques.map(versJoueur),
     conversations: recu.conversations.map((c) => versConversation(c, monId)),
-    notifications: [
-      ...recu.invitations.map((invitation): Notification => ({
-        id: `partie-${invitation.gameId}`,
-        type: 'invitation',
-        creeLe: invitation.date,
-        lue: false,
-        joueur: { id: invitation.deId, pseudo: invitation.de },
-        gameId: invitation.gameId,
-        titrePartie: invitation.titre,
-      })),
-      ...recues.map((demande): Notification => ({
-        id: `ami-${demande.id}`,
-        type: 'demande_ami',
-        creeLe: demande.creeLe,
-        lue: false,
-        joueur: demande.joueur,
-        demandeId: demande.id,
-      })),
-    ].sort((a, b) => b.creeLe.localeCompare(a.creeLe)),
+    notifications: recu.notifications.map(versNotification),
     partie: recu.partie,
   };
 }
@@ -114,12 +124,14 @@ const reunir = (a: Fil['messages'], b: Fil['messages']) =>
   [...new Map([...a, ...b].map((message) => [message.id, message])).values()].sort((x, y) => x.id - y.id);
 
 const DELAI_ENVOI_MS = 10_000;
+const ANNONCES_MAX = 3;
 
 export function SocialProvider({ children }: { children: ReactNode }) {
   const { joueur } = useJoueur();
   const joueurId = joueur?.id;
   const [etat, setEtat] = useState<Etat | null>(null);
   const [fils, setFils] = useState<Record<string, Fil>>({});
+  const [annonces, setAnnonces] = useState<Annonce[]>([]);
   const lienRef = useRef<LienPartie | null>(null);
   const connecteRef = useRef(false);
   // Messages envoyés dont on attend la confirmation
@@ -128,6 +140,10 @@ export function SocialProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!joueurId) return;
     const attentes = attentesRef.current;
+
+    // Une nouvelle annonce sur le même sujet remplace la précédente.
+    const annoncer = (annonce: Annonce) =>
+      setAnnonces((actuelles) => [...actuelles.filter((a) => a.cle !== annonce.cle), annonce].slice(-ANNONCES_MAX));
 
     const recevoirMessage = (conversation: Conversation, message: MessageRecu) => {
       setEtat((actuel) => actuel && {
@@ -138,6 +154,9 @@ export function SocialProvider({ children }: { children: ReactNode }) {
         const fil = actuels[conversation.id] ?? { messages: [], charge: false, complet: false };
         return { ...actuels, [conversation.id]: { ...fil, messages: reunir(fil.messages, [versMessage(message)]) } };
       });
+      if (message.auteurId !== joueurId) {
+        annoncer({ cle: conversation.id, genre: 'message', conversation, message: versMessage(message) });
+      }
     };
 
     const lien = ouvrirSocial({
@@ -159,6 +178,13 @@ export function SocialProvider({ children }: { children: ReactNode }) {
               ),
             });
             break;
+          case 'notification':
+            annoncer({
+              cle: donnees.notification.id,
+              genre: 'notification',
+              notification: versNotification(donnees.notification),
+            });
+            break;
           case 'message':
             recevoirMessage(versConversation(donnees.conversation, joueurId), donnees.message);
             break;
@@ -177,6 +203,7 @@ export function SocialProvider({ children }: { children: ReactNode }) {
       attentes.clear();
       setEtat(null);
       setFils({});
+      setAnnonces([]);
     };
   }, [joueurId]);
 
@@ -221,6 +248,10 @@ export function SocialProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const retirerAnnonce = useCallback((cle: string) => {
+    setAnnonces((actuelles) => actuelles.filter((annonce) => annonce.cle !== cle));
+  }, []);
+
   const actions = useMemo(() => {
     // Le serveur renvoie l'état par le canal en direct ; sans canal, on va le chercher.
     const puis =
@@ -239,6 +270,7 @@ export function SocialProvider({ children }: { children: ReactNode }) {
       debloquerJoueur: puis(apiAmis.debloquerJoueur),
       accepterInvitation: puis(apiAmis.accepterInvitation),
       refuserInvitation: puis(apiAmis.refuserInvitation),
+      marquerNotificationsLues: puis(apiAmis.marquerNotificationsLues),
     };
   }, [joueurId]);
 
@@ -250,12 +282,14 @@ export function SocialProvider({ children }: { children: ReactNode }) {
       fils,
       messagesNonLus: visible.conversations.reduce((total, c) => total + c.nonLus, 0),
       notificationsNonLues: visible.notifications.filter((n) => !n.lue).length,
+      annonces,
+      retirerAnnonce,
       chargerFil,
       envoyerMessage,
       marquerConversationLue,
       ...actions,
     };
-  }, [etat, fils, chargerFil, envoyerMessage, marquerConversationLue, actions]);
+  }, [etat, fils, annonces, retirerAnnonce, chargerFil, envoyerMessage, marquerConversationLue, actions]);
 
   return <SocialContext.Provider value={valeur}>{children}</SocialContext.Provider>;
 }

@@ -69,16 +69,16 @@ const areFriends = async (a, b) => Boolean(await one("SELECT 1 FROM friendships 
 const isBlocked = async (a, b) => Boolean(await one('SELECT 1 FROM blocks WHERE (user_id = $1 AND blocked_id = $2) OR (user_id = $2 AND blocked_id = $1)', [a, b]));
 const listBlocked = (userId) => all(`SELECT ${CARD} FROM blocks b JOIN profiles p ON p.user_id = b.blocked_id LEFT JOIN player_stat s ON s.user_id = p.user_id WHERE b.user_id = $1 ORDER BY lower(p.username)`, [userId]);
 
-/** 'demande', ou 'amis' si l'autre avait déjà demandé. */
+/** 'demande', ou 'amis' si l'autre avait déjà demandé. null : la demande était déjà là. */
 async function requestFriend(from, to) {
   const row = await one(
     `INSERT INTO friendships (user_a, user_b, requested_by, status) VALUES ($1, $2, $3, 'demande')
      ON CONFLICT (user_a, user_b) DO UPDATE
-       SET status = CASE WHEN friendships.requested_by <> $3 THEN 'amis' ELSE friendships.status END
+       SET status = 'amis' WHERE friendships.status = 'demande' AND friendships.requested_by <> $3
      RETURNING status`,
     [...pair(from, to), from],
   );
-  return row.status;
+  return row?.status ?? null;
 }
 
 /** Seul celui qui a reçu la demande peut l'accepter. */
@@ -92,6 +92,7 @@ async function block(userId, other) {
   await pool.query('INSERT INTO blocks (user_id, blocked_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [userId, other]);
   await removeFriend(userId, other);
   await pool.query('DELETE FROM game_invitations WHERE (from_user = $1 AND to_user = $2) OR (from_user = $2 AND to_user = $1)', [userId, other]);
+  await pool.query('DELETE FROM notifications WHERE (from_user = $1 AND user_id = $2) OR (from_user = $2 AND user_id = $1)', [userId, other]);
 }
 const unblock = (userId, other) => did('DELETE FROM blocks WHERE user_id = $1 AND blocked_id = $2', [userId, other]);
 
@@ -191,9 +192,30 @@ const takeInvitation = (userId, gameId) => one(
   [userId, gameId],
 );
 
+// --- Notifications -----------------------------------------------------------------
+
+/** Le même sujet qui revient remplace l'ancienne notification et redevient non lu. */
+async function addNotification(userId, type, ref, from, title = '') {
+  await pool.query("DELETE FROM notifications WHERE user_id = $1 AND created_at < now() - interval '30 days'", [userId]);
+  await pool.query(
+    `INSERT INTO notifications (user_id, type, ref, from_user, title) VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (user_id, type, ref) DO UPDATE SET from_user = EXCLUDED.from_user, title = EXCLUDED.title, read = false, created_at = now()`,
+    [userId, type, ref, from, title],
+  );
+}
+const listNotifications = (userId) => all(
+  `SELECT n.type || ':' || n.ref AS id, n.type, n.ref, n.title AS titre, n.read AS lue, n.created_at AS date, n.from_user AS "deId", p.username AS de
+   FROM notifications n JOIN profiles p ON p.user_id = n.from_user
+   WHERE n.user_id = $1 ORDER BY n.created_at DESC LIMIT 50`,
+  [userId],
+);
+const dropNotification = (userId, type, ref) => pool.query('DELETE FROM notifications WHERE user_id = $1 AND type = $2 AND ref = $3', [userId, type, ref]);
+const readNotifications = (userId) => did('UPDATE notifications SET read = true WHERE user_id = $1 AND NOT read', [userId]);
+
 module.exports = {
   UUID, touchProfile, seen, getProfile, findByName, setAvatar, searchPlayers,
   listRelations, listFriendIds, areFriends, isBlocked, listBlocked, requestFriend, acceptFriend, removeFriend, block, unblock,
   openPrivate, createGroup, listConversations, getConversation, membersFor, blockersOf, addMessage, listMessages, markRead, leaveGroup,
   invite, listInvitations, takeInvitation,
+  addNotification, listNotifications, dropNotification, readNotifications,
 };

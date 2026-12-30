@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Medal, Swords, UserCheck, UserPlus } from 'lucide-react';
+import { Medal, Swords, UserCheck, UserPlus, Users } from 'lucide-react';
 import type { Notification } from '../back/types';
 import { cheminPartie } from '../context/multi/games';
 import { useSocial } from '../context/SocialContext';
@@ -12,16 +12,19 @@ const ICONES = {
   demande_ami: UserPlus,
   ami_accepte: UserCheck,
   invitation: Swords,
+  groupe: Users,
   succes: Medal,
 };
 
 interface NotificationLigneProps {
   notification: Notification;
+  // Arrivée depuis la dernière fois que la liste a été ouverte
+  nouvelle?: boolean;
   // Prévient le menu du header qu'on quitte la page
   onNaviguer?: () => void;
 }
 
-export default function NotificationLigne({ notification, onNaviguer }: NotificationLigneProps) {
+export default function NotificationLigne({ notification, nouvelle = false, onNaviguer }: NotificationLigneProps) {
   const navigate = useNavigate();
   const { demandes, accepterDemande, supprimerDemande, accepterInvitation, refuserInvitation } = useSocial();
   const [erreur, setErreur] = useState('');
@@ -78,6 +81,17 @@ export default function NotificationLigne({ notification, onNaviguer }: Notifica
     case 'ami_accepte':
       texte = <>{lienProfil(notification.joueur.pseudo)} a accepté ta demande d'ami.</>;
       break;
+    case 'groupe':
+      texte = (
+        <>
+          {lienProfil(notification.joueur.pseudo)} t'a ajouté au groupe{' '}
+          <Link to={`/messages/groupe/${notification.groupeId}`} onClick={onNaviguer}>
+            « {notification.nom} »
+          </Link>
+          .
+        </>
+      );
+      break;
     case 'invitation':
       texte = (
         <>
@@ -131,14 +145,14 @@ export default function NotificationLigne({ notification, onNaviguer }: Notifica
   }
 
   return (
-    <li className={`notification ${notification.lue ? '' : 'notification--non-lue'}`}>
+    <li className={`notification ${nouvelle ? 'notification--non-lue' : ''}`}>
       <span className={`notification__icone notification__icone--${notification.type}`}>
         <Icone size={18} />
       </span>
       <div className="notification__corps">
         <p className="notification__texte">{texte}</p>
         <p className="notification__date">
-          {!notification.lue && <span className="notification__point">Non lue</span>}
+          {nouvelle && <span className="notification__point">Nouvelle</span>}
           {tempsRelatif(notification.creeLe)}
         </p>
         {actions && <div className="notification__actions">{actions}</div>}

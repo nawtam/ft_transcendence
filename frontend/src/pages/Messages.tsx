@@ -2,7 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, LogOut, Send, Users } from 'lucide-react';
-import { quitterGroupe } from '../back/messages';
+import { cheminConversation, quitterGroupe } from '../back/messages';
 import type { Conversation, JoueurPublic, MessagePrive } from '../back/types';
 import Avatar from '../composants/Avatar';
 import { labelsPresence } from '../composants/LigneJoueur';
@@ -11,14 +11,12 @@ import ModaleNouveauGroupe from '../composants/ModaleNouveauGroupe';
 import { useJoueurConnecte } from '../context/JoueurContext';
 import { useSocial } from '../context/SocialContext';
 import { heure, jourRelatif, joursEcoules, dateCourte } from '../utils/dates';
+import { usePageVisible } from '../utils/usePageVisible';
 import { useTitrePage } from '../utils/useTitrePage';
 import '../css/Messages.css';
 
 const LONGUEUR_MAX = 500;
 const AUCUN: MessagePrive[] = [];
-
-const cheminConversation = (c: Conversation) =>
-  c.type === 'groupe' ? `/messages/groupe/${c.id}` : `/messages/${c.nom}`;
 
 // /messages/:pseudo pour un ami, /messages/groupe/:groupeId pour un groupe.
 export default function Messages() {
@@ -151,17 +149,6 @@ function LigneConversation({ conversation, ami, actif }: LigneConversationProps)
       </span>
     </Link>
   );
-}
-
-/** false quand l'onglet est caché : un message affiché là n'est pas encore lu. */
-function usePageVisible() {
-  const [visible, setVisible] = useState(!document.hidden);
-  useEffect(() => {
-    const surChangement = () => setVisible(!document.hidden);
-    document.addEventListener('visibilitychange', surChangement);
-    return () => document.removeEventListener('visibilitychange', surChangement);
-  }, []);
-  return visible;
 }
 
 interface FilOuvertProps {

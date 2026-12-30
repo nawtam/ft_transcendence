@@ -1,0 +1,64 @@
+.annonces {
+  position: fixed;
+  top: calc(var(--hauteur-header) + 12px);
+  right: 16px;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(360px, calc(100vw - 32px));
+  list-style: none;
+  pointer-events: none;
+}
+
+.annonce {
+  position: relative;
+  border: 1.5px solid var(--gold-40);
+  border-radius: 8px;
+  background: linear-gradient(180deg, var(--color-bg-elevated), var(--color-bg));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  animation: annonce-arrivee 0.25s ease-out;
+  pointer-events: auto;
+}
+
+.annonce > ul {
+  list-style: none;
+}
+
+/* La croix ne doit pas recouvrir le texte. */
+.annonce .notification {
+  padding-right: 2.4rem;
+  background: none;
+}
+
+.annonce__fermer {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.annonce__fermer:hover {
+  color: var(--color-text);
+}
+
+@keyframes annonce-arrivee {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .annonce {
+    animation: none;
+  }
+}

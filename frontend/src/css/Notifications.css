@@ -66,6 +66,29 @@
   font-weight: 600;
 }
 
+.notification__message {
+  display: flex;
+  flex-direction: column;
+  color: inherit;
+  text-decoration: none;
+}
+
+.notification__message .compteur {
+  margin-left: 0.5rem;
+  vertical-align: 1px;
+}
+
+.notification__extrait {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notification__message:hover .notification__extrait {
+  color: var(--color-text);
+}
+
 .notification__date {
   display: flex;
   align-items: center;

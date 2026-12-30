@@ -47,6 +47,8 @@ function registerSocialRoutes(app, { requireAuth, tooMany }) {
   route('post', '/friends', (req) => service.requestFriend(req.userId, req.body?.userId));
   route('post', '/friends/:id/:action', (req) => service.changeFriend(req.userId, req.params.id, req.params.action));
 
+  route('post', '/notifications/read', (req) => service.readNotifications(req.userId));
+
   route('post', '/conversations', (req) => service.createGroup(req.userId, req.body || {}));
   route('get', '/conversations/:id/messages', async (req) => {
     const before = Number(req.query.before);

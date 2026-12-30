@@ -1,5 +1,5 @@
 import { appelerJeu } from './client';
-import type { MessagePrive } from './types';
+import type { Conversation, MessagePrive } from './types';
 
 // L'envoi et la réception passent par le canal en direct (context/SocialContext).
 
@@ -12,6 +12,9 @@ export interface MessageRecu {
 }
 
 export const versMessage = ({ date, ...message }: MessageRecu): MessagePrive => ({ ...message, envoyeLe: date });
+
+export const cheminConversation = (c: Conversation) =>
+  c.type === 'groupe' ? `/messages/groupe/${c.id}` : `/messages/${c.nom}`;
 
 // Le serveur envoie l'historique par pages de 40, la plus récente d'abord.
 const PAGE = 40;

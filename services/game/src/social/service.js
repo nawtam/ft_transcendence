@@ -35,9 +35,11 @@ function currentGame(userId) {
 }
 
 async function socialState(userId) {
-  const [moi, relations, bloques, conversations, invitations] = await Promise.all([
+  const [moi, relations, bloques, conversations, invited, notifications] = await Promise.all([
     repo.getProfile(userId), repo.listRelations(userId), repo.listBlocked(userId), repo.listConversations(userId), repo.listInvitations(userId),
+    repo.listNotifications(userId),
   ]);
+  const invitations = liveInvitations(invited, userId);
   const card = ({ status, requested_by: by, vu, date, ...c }) => c;
   const request = (r) => ({ ...card(r), date: r.date });
   return {
@@ -48,7 +50,9 @@ async function socialState(userId) {
     envoyees: relations.filter((r) => r.status === 'demande' && r.requested_by === userId).map(request),
     bloques,
     conversations,
-    invitations: liveInvitations(invitations, userId),
+    invitations,
+    // Une invitation dont la table est pleine ou fermée ne sert plus à rien.
+    notifications: notifications.filter((n) => n.type !== 'invitation' || invitations.some((i) => i.gameId === n.ref)),
     partie: currentGame(userId),
   };
 }
@@ -58,6 +62,22 @@ async function refresh(...userIds) {
   for (const id of new Set(userIds)) {
     if (statusOf(id) !== 'hors-ligne') sendTo(id, await socialState(id));
   }
+}
+
+/** Garde une notification, et l'envoie tout de suite si le joueur est là. */
+async function notify(userId, type, ref, from, titre) {
+  await repo.addNotification(userId, type, ref, from, titre);
+  if (statusOf(userId) === 'hors-ligne') return;
+  const state = await socialState(userId);
+  sendTo(userId, state);
+  const notification = state.notifications.find((n) => n.type === type && n.ref === ref);
+  if (notification) sendTo(userId, { type: 'notification', notification });
+}
+
+async function readNotifications(userId) {
+  // Ses autres fenêtres se mettent à jour aussi.
+  if (await repo.readNotifications(userId)) await refresh(userId);
+  return { ok: true };
 }
 
 async function announcePresence(userId) {
@@ -75,8 +95,17 @@ async function requestFriend(userId, to) {
   // Même réponse pour un compte inconnu et pour un joueur qui a bloqué : le blocage reste discret.
   if (!(await repo.getProfile(target)) || (await repo.isBlocked(userId, target))) return no('Impossible d’ajouter ce joueur.', 404);
   const statut = await repo.requestFriend(userId, target);
-  await refresh(userId, target);
+  if (!statut) return no('Ta demande est déjà envoyée, ou vous êtes déjà amis.', 409);
+  if (statut === 'amis') await becomeFriends(userId, target);
+  else await notify(target, 'demande_ami', userId, userId);
+  await refresh(userId);
   return { ok: true, statut };
+}
+
+/** La demande de `other` est acceptée : elle disparaît de la liste, et son auteur est prévenu. */
+async function becomeFriends(userId, other) {
+  await repo.dropNotification(userId, 'demande_ami', other);
+  await notify(other, 'ami_accepte', userId, userId);
 }
 
 async function changeFriend(userId, other, action) {
@@ -84,13 +113,18 @@ async function changeFriend(userId, other, action) {
   if (!target || target === userId) return no('Joueur introuvable.', 404);
   let done = true;
   if (action === 'accept') done = !(await repo.isBlocked(userId, target)) && (await repo.acceptFriend(userId, target));
-  else if (action === 'remove') done = await repo.removeFriend(userId, target);
+  else if (action === 'remove') {
+    done = await repo.removeFriend(userId, target);
+    await repo.dropNotification(userId, 'demande_ami', target);
+    await repo.dropNotification(target, 'demande_ami', userId);
+  }
   else if (action === 'unblock') done = await repo.unblock(userId, target);
   else if (action === 'block') {
     if (!(await repo.getProfile(target))) return no('Joueur introuvable.', 404);
     await repo.block(userId, target);
   } else return no('Action inconnue.', 404);
   if (!done) return no('Cette demande n’existe plus.', 404);
+  if (action === 'accept') await becomeFriends(userId, target);
   await refresh(userId, target);
   return { ok: true };
 }
@@ -155,18 +189,25 @@ async function createGroup(userId, { titre, membres }) {
   const ids = [...new Set(Array.isArray(membres) ? membres.map(cleanId) : [])].filter((m) => friends.includes(m));
   if (!ids.length || ids.length >= MAX_GROUP) return no(`Choisis entre 1 et ${MAX_GROUP - 1} amis.`);
   const id = await repo.createGroup(userId, title, ids);
-  await refresh(userId, ...ids);
+  for (const member of ids) await notify(member, 'groupe', id, userId, title);
+  await refresh(userId);
   return { ok: true, conversation: await repo.getConversation(userId, id) };
 }
 
 async function leaveGroup(userId, id) {
   const members = await repo.membersFor(userId, id);
   if (!members || !(await repo.leaveGroup(userId, id))) return no('Groupe introuvable.', 404);
+  await repo.dropNotification(userId, 'groupe', id);
   await refresh(...members.ids);
   return { ok: true };
 }
 
 // --- Invitations ---------------------------------------------------------------------
+
+async function invite(game, from, to) {
+  await repo.invite(game.gameId, from, to);
+  await notify(to, 'invitation', game.gameId, from, game.titre);
+}
 
 async function inviteToGame(userId, { gameId, userId: to }) {
   const quota = limits.invite.take(userId);
@@ -179,8 +220,7 @@ async function inviteToGame(userId, { gameId, userId: to }) {
   if (!game.lobby?.started && game.playerIds.length >= game.maxPlayers) return no('La partie est complète.');
   if (!target || !(await repo.areFriends(userId, target))) return no('Tu ne peux inviter que tes amis.', 403);
   if (isMember(game.gameId, target)) return no('Ce joueur est déjà dans la partie.');
-  await repo.invite(game.gameId, userId, target);
-  await refresh(target);
+  await invite(game, userId, target);
   return { ok: true, enLigne: statusOf(target) !== 'hors-ligne' };
 }
 
@@ -192,6 +232,7 @@ async function answerInvitation(userId, gameId, accept) {
   if (elsewhere) return elsewhere;
   const invitation = game && (await repo.takeInvitation(userId, game.gameId));
   if (!invitation) return no('Cette invitation n’existe plus.', 404);
+  await repo.dropNotification(userId, 'invitation', game.gameId);
   if (!accept) {
     await refresh(userId);
     return { ok: true };
@@ -210,9 +251,8 @@ async function answerInvitation(userId, gameId, accept) {
 async function announceResume(game, userId) {
   for (const { id } of game.reprise?.places || []) {
     if (id === userId || (await repo.isBlocked(userId, id))) continue;
-    await repo.invite(game.gameId, userId, id);
-    await refresh(id);
+    await invite(game, userId, id);
   }
 }
 
-module.exports = { AVATARS, playerProfile, finishedMatch, socialState, refresh, announcePresence, requestFriend, changeFriend, sendMessage, createGroup, leaveGroup, inviteToGame, answerInvitation, announceResume };
+module.exports = { AVATARS, playerProfile, finishedMatch, socialState, refresh, announcePresence, requestFriend, changeFriend, sendMessage, createGroup, leaveGroup, inviteToGame, answerInvitation, announceResume, readNotifications };

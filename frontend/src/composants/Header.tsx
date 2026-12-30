@@ -6,7 +6,9 @@ import { useJoueur } from '../context/JoueurContext';
 import type { Joueur } from '../context/JoueurContext';
 import { useSocial } from '../context/SocialContext';
 import Avatar from './Avatar';
+import LigneMessage from './LigneMessage';
 import NotificationLigne from './NotificationLigne';
+import { useNouvelles } from '../utils/useNouvelles';
 import '../css/Header.css';
 
 export default function Header() {
@@ -106,30 +108,40 @@ function useMenu(ref: RefObject<HTMLDivElement | null>) {
 function MenuNotifications() {
   const ref = useRef<HTMLDivElement>(null);
   const [ouvert, setOuvert] = useMenu(ref);
-  const { notifications, notificationsNonLues } = useSocial();
+  const { conversations, notifications, notificationsNonLues } = useSocial();
+  const nouvelles = useNouvelles(ouvert);
+  // Une conversation compte une fois, quel que soit le nombre de messages.
+  const aLire = conversations.filter((c) => c.nonLus > 0);
+  const total = notificationsNonLues + aLire.length;
 
   return (
     <div className="menu" ref={ref}>
       <button
         type="button"
         className="menu__cloche"
-        aria-label={
-          notificationsNonLues > 0 ? `Notifications, ${notificationsNonLues} non lues` : 'Notifications'
-        }
+        aria-label={total > 0 ? `Notifications, ${total} non lues` : 'Notifications'}
         aria-expanded={ouvert}
         onClick={() => setOuvert(!ouvert)}
       >
         <Bell size={20} />
-        {notificationsNonLues > 0 && <span className="compteur">{notificationsNonLues}</span>}
+        {total > 0 && <span className="compteur">{total}</span>}
       </button>
       {ouvert && (
         <div className="dropdown-menu dropdown-menu--notifications">
-          {notifications.length === 0 ? (
+          {notifications.length + aLire.length === 0 ? (
             <p className="etat-vide">Aucune notification pour le moment.</p>
           ) : (
             <ul className="notifications-apercu">
-              {notifications.slice(0, 4).map((n) => (
-                <NotificationLigne key={n.id} notification={n} onNaviguer={() => setOuvert(false)} />
+              {aLire.slice(0, 3).map((c) => (
+                <LigneMessage key={c.id} conversation={c} onNaviguer={() => setOuvert(false)} />
+              ))}
+              {notifications.slice(0, 5).map((n) => (
+                <NotificationLigne
+                  key={n.id}
+                  notification={n}
+                  nouvelle={nouvelles.has(n.id)}
+                  onNaviguer={() => setOuvert(false)}
+                />
               ))}
             </ul>
           )}

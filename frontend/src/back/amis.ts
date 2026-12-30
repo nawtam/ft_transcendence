@@ -28,6 +28,10 @@ export const retirerAmi = agir('remove');
 export const bloquerJoueur = agir('block');
 export const debloquerJoueur = agir('unblock');
 
+export async function marquerNotificationsLues(): Promise<void> {
+  await appelerJeu('/notifications/read', {});
+}
+
 export async function inviterDansPartie(amiId: string, gameId: string): Promise<void> {
   await appelerJeu('/invitations', { gameId, userId: amiId });
 }

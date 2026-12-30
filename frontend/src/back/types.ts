@@ -64,9 +64,15 @@ export type Notification = {
 } & (
   | { type: 'demande_ami'; joueur: Auteur; demandeId: string }
   | { type: 'ami_accepte'; joueur: Auteur }
+  | { type: 'groupe'; joueur: Auteur; groupeId: string; nom: string }
   | { type: 'invitation'; joueur: Auteur; gameId: string; titrePartie: string }
   | { type: 'succes'; succesNom: string; titreDebloque: string | null }
 );
+
+// Ce qui vient d'arriver, montré quelques secondes par-dessus la page.
+export type Annonce =
+  | { cle: string; genre: 'notification'; notification: Notification }
+  | { cle: string; genre: 'message'; conversation: Conversation; message: MessagePrive };
 
 // Mêmes compteurs que la table player_stat
 export interface Statistiques {

@@ -127,6 +127,13 @@ test('amis : demande, acceptation, présence en direct', { skip }, async () => {
   assert.equal((await call(ana, 'POST', '/friends', { userId: bob })).body.statut, 'demande');
   await pause(60);
   assert.equal(b.last('social_state').recues[0].id, ana);
+  const seen = b.last('notification').notification;
+  assert.deepEqual([seen.type, seen.ref, seen.de, seen.lue], ['demande_ami', ana, ana, false]);
+  b.got.length = 0;
+  assert.equal((await call(ana, 'POST', '/friends', { userId: bob })).status, 409, 'insister ne renvoie rien');
+  assert.equal(b.last('notification'), undefined);
+  assert.equal((await call(bob, 'POST', '/notifications/read', {})).status, 200);
+  assert.equal((await call(bob, 'GET', '/social')).body.notifications[0].lue, true);
   assert.equal((await call(ana, 'POST', `/friends/${bob}/accept`, {})).status, 404, 'on n’accepte pas sa propre demande');
   const before = (await call(ana, 'GET', `/profiles/${bob}`)).body;
   assert.deepEqual([before.id, before.statut, before.historique], [bob, null, null], 'présence et parties réservées aux amis');
@@ -134,6 +141,8 @@ test('amis : demande, acceptation, présence en direct', { skip }, async () => {
   assert.equal((await call(bob, 'POST', `/friends/${ana}/accept`, {})).status, 200);
   await pause(60);
   assert.equal(a.last('social_state').amis[0].statut, 'en-ligne');
+  assert.equal(a.last('notification').notification.type, 'ami_accepte');
+  assert.deepEqual((await call(bob, 'GET', '/social')).body.notifications, [], 'la demande traitée disparaît');
   const profil = (await call(ana, 'GET', `/profiles/${bob.toUpperCase()}`)).body;
   assert.equal(profil.id, bob);
   assert.deepEqual([profil.statut, profil.nombreAmis, profil.stats.niveau, profil.historique], ['en-ligne', 1, 1, []]);
@@ -187,6 +196,8 @@ test('groupe : seuls les amis y entrent, un bloqué n’est plus entendu', { ski
   c.send({ type: 'chat_send', conversationId: id, text: 'présente' });
   await pause(120);
   assert.ok(a.last('message') && b.last('message'));
+  const [added] = (await call(bob, 'GET', '/social')).body.notifications;
+  assert.deepEqual([added.type, added.ref, added.titre, added.lue], ['groupe', id, 'La Garde', false], 'gardée même hors ligne');
 
   assert.equal((await call(bob, 'POST', `/friends/${cleo}/block`, {})).status, 200);
   c.send({ type: 'chat_send', conversationId: id, text: 'tu m’entends ?' });
@@ -197,7 +208,8 @@ test('groupe : seuls les amis y entrent, un bloqué n’est plus entendu', { ski
   assert.equal((await call(cleo, 'POST', '/friends', { userId: bob })).status, 404, 'le blocage reste discret');
   assert.ok(!(await call(cleo, 'GET', `/players?q=${bob}`)).body.joueurs.length);
   assert.equal((await call(bob, 'POST', `/conversations/${id}/leave`, {})).status, 200);
-  assert.equal((await call(bob, 'GET', '/social')).body.conversations.some((x) => x.id === id), false);
+  const after = (await call(bob, 'GET', '/social')).body;
+  assert.deepEqual([after.conversations.some((x) => x.id === id), after.notifications], [false, []]);
   for (const link of [a, b, c]) link.ws.close();
 });
 
@@ -210,9 +222,11 @@ test('invitation : un ami entre sans mot de passe, les autres non', { skip }, as
   assert.equal((await call(ana, 'POST', '/invitations', { gameId: game.gameId, userId: bob })).body.enLigne, true);
   await pause(60);
   assert.equal(b.last('social_state').invitations[0].gameId, game.gameId);
+  assert.equal(b.last('notification').notification.ref, game.gameId);
   assert.equal((await call(dan, 'POST', `/invitations/${game.gameId}/accept`, {})).status, 404);
   assert.equal((await call(bob, 'POST', `/invitations/${game.gameId}/accept`, {})).status, 200);
   assert.equal((await call(bob, 'POST', `/invitations/${game.gameId}/accept`, {})).status, 404, 'une invitation sert une fois');
+  assert.ok(!b.last('social_state').notifications.some((n) => n.type === 'invitation'));
   assert.equal((await call(ana, 'POST', '/invitations', { gameId: game.gameId, userId: cleo })).status, 400, 'la table est pleine');
   b.ws.close();
 });

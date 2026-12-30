@@ -4,6 +4,7 @@ import RequireAuth from './composants/RequireAuth'
 import Header from './composants/Header'
 import Footer from './composants/Footer'
 import RappelPartie from './composants/RappelPartie'
+import Annonces from './composants/Annonces'
 
 import Home from './pages/Home'
 import Connexion from './pages/Connexion'
@@ -37,6 +38,7 @@ function App() {
     <>
     {!enJeu && <Header />}
     <RappelPartie />
+    <Annonces />
     <div className="contenu-app">
     <Routes>
       <Route path="/" element={<Home />} />
