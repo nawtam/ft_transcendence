@@ -443,7 +443,11 @@ export default function Lobby() {
       </div>
 
       {modaleInviterOuverte && (
-        <ModaleInviter gameId={game.gameId} onFermer={() => setModaleInviterOuverte(false)} />
+        <ModaleInviter
+          gameId={game.gameId}
+          presents={joueurs.map((joueur) => joueur.id)}
+          onFermer={() => setModaleInviterOuverte(false)}
+        />
       )}
     </main>
   );

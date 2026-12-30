@@ -10,6 +10,8 @@ export const modeLabels: Record<GameMode, string> = {
   equipeVsEquipe: 'Équipe vs Équipe',
 };
 
+export const libelleMode = (mode: GameMode | 'solo') => (mode === 'solo' ? 'Solo' : modeLabels[mode]);
+
 export const modeDescriptions: Record<GameMode, string> = {
   cooperatif: 'Le groupe partage un objectif commun — vous gagnez ensemble.',
   chacunPourSoi: 'Un seul héros triomphe. Les récompenses sont personnelles.',

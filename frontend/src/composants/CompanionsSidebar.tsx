@@ -61,7 +61,7 @@ function CompanionsSidebar() {
 
 function Compagnon({ ami }: { ami: JoueurPublic }) {
   const { conversations } = useSocial();
-  const nonLus = conversations.find((c) => c.joueur.id === ami.id)?.nonLus ?? 0;
+  const nonLus = conversations.find((c) => c.type === 'prive' && c.membres.some((m) => m.id === ami.id))?.nonLus ?? 0;
 
   return (
     <div className="companion-row">

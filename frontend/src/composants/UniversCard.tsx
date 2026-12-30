@@ -36,7 +36,7 @@ function UniversOuvert({ universe }: UniverseCardProps) {
 
     getGamesByUniverse(universe.id)
       .then((liste) => {
-        if (!annule) setEnAttente(liste.length);
+        if (!annule) setEnAttente(liste.filter((partie) => !partie.demarree).length);
       })
       .catch(() => undefined);
 

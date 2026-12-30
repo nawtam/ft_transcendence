@@ -4,7 +4,8 @@ const { sendTo, statusOf } = require('./presence');
 const { getGame, isMember, isParticipant, joinGame, activeGameOf, playingElsewhere } = require('../game/gameRegistry');
 const { cleanText, cleanId } = require('../security/validate');
 const { limits } = require('../security/rateLimit');
-const { getStats, getHistory } = require('../db/statsRepo');
+const { getStats, getHistory, getMatch } = require('../db/statsRepo');
+const { get, CLASS_LABELS } = require('../game/content');
 
 const MAX_MESSAGE = 500;
 const MAX_GROUP_TITLE = 40;
@@ -37,13 +38,14 @@ async function socialState(userId) {
   const [moi, relations, bloques, conversations, invitations] = await Promise.all([
     repo.getProfile(userId), repo.listRelations(userId), repo.listBlocked(userId), repo.listConversations(userId), repo.listInvitations(userId),
   ]);
-  const card = ({ status, requested_by: by, vu, ...c }) => c;
+  const card = ({ status, requested_by: by, vu, date, ...c }) => c;
+  const request = (r) => ({ ...card(r), date: r.date });
   return {
     type: 'social_state',
     moi,
     amis: relations.filter((r) => r.status === 'amis').map((r) => ({ ...card(r), statut: statusOf(r.id), vu: r.vu })),
-    recues: relations.filter((r) => r.status === 'demande' && r.requested_by !== userId).map(card),
-    envoyees: relations.filter((r) => r.status === 'demande' && r.requested_by === userId).map(card),
+    recues: relations.filter((r) => r.status === 'demande' && r.requested_by !== userId).map(request),
+    envoyees: relations.filter((r) => r.status === 'demande' && r.requested_by === userId).map(request),
     bloques,
     conversations,
     invitations: liveInvitations(invitations, userId),
@@ -93,12 +95,23 @@ async function changeFriend(userId, other, action) {
   return { ok: true };
 }
 
-/** Profil visible par ses amis seulement. Même réponse pour un inconnu et pour un joueur qui n'est pas ami. */
-async function friendProfile(userId, other) {
-  const target = cleanId(other);
-  if (!target || !(await repo.areFriends(userId, target))) return no('Profil introuvable.', 404);
-  const [profil, stats, historique] = await Promise.all([repo.getProfile(target), getStats(target), getHistory(target, 10)]);
-  return { ...profil, stats, historique };
+/** Fiche d'un joueur. Son palmarès est public ; sa présence et ses parties ne se montrent qu'à ses amis. */
+async function playerProfile(userId, username) {
+  const name = cleanText(username, 32);
+  const profil = name && (await repo.findByName(name));
+  if (!profil) return no('Aucun joueur ne porte ce pseudo.', 404);
+  const own = profil.id === userId;
+  const close = own || (await repo.areFriends(userId, profil.id));
+  const [stats, amis, historique] = await Promise.all([getStats(profil.id), repo.listFriendIds(profil.id), close ? getHistory(profil.id) : null]);
+  return { ...profil, stats, nombreAmis: amis.length, statut: close && !own ? statusOf(profil.id) : null, historique };
+}
+
+/** Détail d'une partie terminée : pour ses joueurs et leurs amis. */
+async function finishedMatch(userId, id) {
+  const match = /^\d{1,9}$/.test(id) ? await getMatch(Number(id)) : null;
+  const ids = match?.joueurs.map((j) => j.id) || [];
+  if (!ids.includes(userId) && !(await repo.listFriendIds(userId)).some((f) => ids.includes(f))) return no('Partie introuvable.', 404);
+  return { ...match, joueurs: match.joueurs.map((j) => ({ ...j, classe: CLASS_LABELS[get('character', j.personnageId)?.type] || '' })) };
 }
 
 // --- Messages ----------------------------------------------------------------------
@@ -202,4 +215,4 @@ async function announceResume(game, userId) {
   }
 }
 
-module.exports = { AVATARS, friendProfile, socialState, refresh, announcePresence, requestFriend, changeFriend, sendMessage, createGroup, leaveGroup, inviteToGame, answerInvitation, announceResume };
+module.exports = { AVATARS, playerProfile, finishedMatch, socialState, refresh, announcePresence, requestFriend, changeFriend, sendMessage, createGroup, leaveGroup, inviteToGame, answerInvitation, announceResume };

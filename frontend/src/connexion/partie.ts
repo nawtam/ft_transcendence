@@ -1,15 +1,8 @@
-import { apiFetch, lireErreur, traduireErreur } from '../back/client';
+import { appelerJeu, traduireErreur } from '../back/client';
 import { refreshSession } from '../context/authSession';
 
 // Tout ce que la page de jeu échange avec le service game : lecture,
 // connexion en direct, et la forme des messages reçus.
-
-/* ===================== Requêtes ===================== */
-async function lire<T>(chemin: string, options?: RequestInit): Promise<T> {
-  const res = await apiFetch(`/api/game${chemin}`, options);
-  if (!res.ok) throw new Error(await lireErreur(res));
-  return res.json();
-}
 
 const TRADUCTIONS: Record<string, string> = {
   'Not your turn.': 'Ce n’est pas ton tour.',
@@ -43,7 +36,7 @@ export interface Personnage {
 }
 
 /** Fiches des héros de l'univers. */
-export const getPersonnages = async () => (await lire<{ personnages: Personnage[] }>('/content')).personnages;
+export const getPersonnages = async () => (await appelerJeu<{ personnages: Personnage[] }>('/content')).personnages;
 
 export const duree = (secondes: number) => {
   const minutes = Math.round(secondes / 60);

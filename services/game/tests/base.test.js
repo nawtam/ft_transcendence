@@ -128,13 +128,15 @@ test('amis : demande, acceptation, présence en direct', { skip }, async () => {
   await pause(60);
   assert.equal(b.last('social_state').recues[0].id, ana);
   assert.equal((await call(ana, 'POST', `/friends/${bob}/accept`, {})).status, 404, 'on n’accepte pas sa propre demande');
-  assert.equal((await call(ana, 'GET', `/players/${bob}/profile`)).status, 404, 'profil réservé aux amis');
+  const before = (await call(ana, 'GET', `/profiles/${bob}`)).body;
+  assert.deepEqual([before.id, before.statut, before.historique], [bob, null, null], 'présence et parties réservées aux amis');
+  assert.equal((await call(ana, 'GET', '/profiles/personne-du-tout')).status, 404);
   assert.equal((await call(bob, 'POST', `/friends/${ana}/accept`, {})).status, 200);
   await pause(60);
   assert.equal(a.last('social_state').amis[0].statut, 'en-ligne');
-  const profil = (await call(ana, 'GET', `/players/${bob}/profile`)).body;
+  const profil = (await call(ana, 'GET', `/profiles/${bob.toUpperCase()}`)).body;
   assert.equal(profil.id, bob);
-  assert.ok(profil.stats.niveau >= 1 && Array.isArray(profil.historique));
+  assert.deepEqual([profil.statut, profil.nombreAmis, profil.stats.niveau, profil.historique], ['en-ligne', 1, 1, []]);
 
   const gameId = await solo(bob);
   const game = await connect(bob, `gameId=${gameId}`);
@@ -153,6 +155,7 @@ test('messages : entre amis seulement, historique gardé, lecture réservée aux
   a.send({ type: 'chat_send', to: bob, text: evil, ref: 'r1' });
   await pause(150);
   assert.equal(b.last('message').message.texte, evil, 'transmis tel quel, échappé à l’affichage');
+  assert.equal(b.last('message').message.auteur, ana);
   const id = a.last('chat_sent').conversationId;
   assert.equal(b.last('message').conversation.nonLus, 1);
   b.send({ type: 'chat_read', conversationId: id, lastId: b.last('message').message.id });
@@ -351,6 +354,14 @@ test('fin de partie : inscrite une seule fois au profil', { skip }, async () => 
     assert.equal(status, 200);
     game = await connect(dan, `gameId=${again.gameId}`);
   }
+  // Classement et détail : ses joueurs et leurs amis voient la partie, les autres non.
+  const ranking = (await call(dan, 'GET', '/leaderboard')).body.joueurs;
+  assert.deepEqual([ranking.find((j) => j.id === dan).victoires, ranking.some((j) => j.id === cleo)], [1, false], 'un compte sans partie n’est pas exposé');
+  const [{ id: matchId }] = (await call(dan, 'GET', '/me')).body.historique;
+  const { joueurs } = (await call(dan, 'GET', `/matches/${matchId}`)).body;
+  assert.deepEqual([joueurs.length, joueurs[0].pseudo, joueurs[0].classe], [1, dan, 'Chevalier']);
+  assert.equal((await call(eve, 'GET', `/matches/${matchId}`)).status, 404);
+  assert.equal((await call(eve, 'GET', '/matches/abc')).status, 404);
   assert.equal((await call(dan, 'POST', '/me/avatar', { avatar: 'dragon' })).status, 200);
   assert.equal((await call(dan, 'POST', '/me/avatar', { avatar: '../../x' })).status, 400);
   game.ws.close();

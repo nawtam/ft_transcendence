@@ -1,4 +1,4 @@
-import { apiFetch, lireErreur } from '../back/client';
+import { appelerJeu } from '../back/client';
 import type { GameMode } from '../context/multi/games';
 import type { UniverseId } from '../context/multi/universe';
 
@@ -41,24 +41,15 @@ export interface Sauvegarde {
   };
 }
 
-async function appeler<T>(chemin: string, corps?: object): Promise<T> {
-  const res = await apiFetch(
-    `/api/game${chemin}`,
-    corps && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) },
-  );
-  if (!res.ok) throw new Error(await lireErreur(res));
-  return res.json();
-}
-
 const route = (id: string, action: string) => `/saves/${encodeURIComponent(id)}/${action}`;
 
-export const listerSauvegardes = async () => (await appeler<{ sauvegardes: Sauvegarde[] }>('/saves')).sauvegardes;
+export const listerSauvegardes = async () => (await appelerJeu<{ sauvegardes: Sauvegarde[] }>('/saves')).sauvegardes;
 
 /** À plusieurs, ouvre un lobby où chacun retrouve son héros. En solo, la partie repart aussitôt. */
 export async function reprendreSauvegarde(id: string) {
-  const partie = await appeler<{ gameId: string; universeId: UniverseId | null; started: boolean }>(route(id, 'load'), {});
+  const partie = await appelerJeu<{ gameId: string; universeId: UniverseId | null; started: boolean }>(route(id, 'load'), {});
   return { gameId: partie.gameId, universeId: partie.universeId, demarree: partie.started };
 }
 
-export const renommerSauvegarde = (id: string, nom: string) => appeler<Sauvegarde>(route(id, 'rename'), { nom });
-export const supprimerSauvegarde = (id: string) => appeler(route(id, 'delete'), {});
+export const renommerSauvegarde = (id: string, nom: string) => appelerJeu<Sauvegarde>(route(id, 'rename'), { nom });
+export const supprimerSauvegarde = (id: string) => appelerJeu(route(id, 'delete'), {});

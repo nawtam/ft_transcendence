@@ -6,7 +6,7 @@ import '../css/Notifications.css';
 
 export default function Notifications() {
   useTitrePage('Notifications');
-  const { pret, notifications, notificationsNonLues, marquerToutesLues } = useSocial();
+  const { pret, notifications } = useSocial();
 
   const groupes = [
     { titre: "Aujourd'hui", liste: notifications.filter((n) => joursEcoules(n.creeLe) === 0) },
@@ -17,11 +17,6 @@ export default function Notifications() {
     <main className="page-contenu page-notifications">
       <div className="entete-page">
         <h1 className="entete-page__titre">Notifications</h1>
-        {notificationsNonLues > 0 && (
-          <button type="button" className="bouton" onClick={() => marquerToutesLues()}>
-            Tout marquer comme lu
-          </button>
-        )}
       </div>
 
       {groupes.map((groupe) => (

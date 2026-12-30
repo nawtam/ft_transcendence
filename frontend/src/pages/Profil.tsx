@@ -1,16 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Ban, Mail, Settings, UserMinus, UserPlus } from 'lucide-react';
-import { getHistorique, getProfil, getSucces } from '../back/joueurs';
-import type { PartieTerminee, ProfilJoueur, Succes } from '../back/types';
+import { getProfil, getSucces } from '../back/joueurs';
+import type { ProfilJoueur } from '../back/types';
 import Avatar from '../composants/Avatar';
 import { labelsPresence } from '../composants/LigneJoueur';
 import ListeSucces from '../composants/ListeSucces';
 import ModaleConfirmation from '../composants/ModaleConfirmation';
 import Onglets from '../composants/Onglets';
 import { useJoueurConnecte } from '../context/JoueurContext';
-import { modeLabels } from '../context/multi/games';
-import { universes } from '../context/multi/universe';
+import { libelleMode } from '../context/multi/games';
 import { useSocial } from '../context/SocialContext';
 import { dateCourte, duree, moisAnnee } from '../utils/dates';
 import { labelsResultat } from '../utils/resultats';
@@ -19,32 +18,27 @@ import '../css/profil/page.css';
 import '../css/profil/banner.css';
 import '../css/profil/multi.css';
 
-interface Donnees {
-  profil: ProfilJoueur;
-  historique: PartieTerminee[];
-  succes: Succes[];
-}
-
 // /profil : le mien. /profil/:pseudo : celui d'un autre joueur.
 export default function Profil() {
   const moi = useJoueurConnecte();
   const pseudo = useParams<{ pseudo: string }>().pseudo ?? moi.pseudo;
+  const { amis } = useSocial();
   const cestMoi = pseudo.toLowerCase() === moi.pseudo.toLowerCase();
   useTitrePage(cestMoi ? 'Mon profil' : pseudo);
 
   // undefined = chargement, null = joueur inconnu
-  const [donnees, setDonnees] = useState<Donnees | null | undefined>(undefined);
+  const [profil, setProfil] = useState<ProfilJoueur | null | undefined>(undefined);
   const [erreur, setErreur] = useState('');
   const [onglet, setOnglet] = useState<'parcours' | 'succes'>('parcours');
 
   useEffect(() => {
     let annule = false;
-    setDonnees(undefined);
+    setProfil(undefined);
     setErreur('');
     setOnglet('parcours');
-    Promise.all([getProfil(pseudo), getHistorique(pseudo), getSucces(pseudo)])
-      .then(([profil, historique, succes]) => {
-        if (!annule) setDonnees(profil && { profil, historique, succes });
+    getProfil(pseudo)
+      .then((resultat) => {
+        if (!annule) setProfil(resultat);
       })
       .catch(() => {
         if (!annule) setErreur('Impossible de charger ce profil.');
@@ -55,8 +49,8 @@ export default function Profil() {
   }, [pseudo]);
 
   if (erreur) return <p className="page-contenu etat-vide">{erreur}</p>;
-  if (donnees === undefined) return null;
-  if (donnees === null) {
+  if (profil === undefined) return null;
+  if (profil === null) {
     return (
       <main className="page-contenu etat-vide">
         <p>Aucun joueur ne s'appelle « {pseudo} ».</p>
@@ -67,21 +61,23 @@ export default function Profil() {
     );
   }
 
-  const { profil, historique, succes } = donnees;
+  const succes = getSucces(profil);
+  // La présence ne se montre qu'entre amis ; elle suit le direct.
+  const presence = amis.find((ami) => ami.id === profil.id)?.presence;
   const nombreDebloques = succes.filter((s) => s.debloque).length;
 
   return (
     <main className="page-contenu">
       <div className="box-main">
         <header className="banniere">
-          <Avatar pseudo={profil.pseudo} taille={96} presence={cestMoi ? undefined : profil.presence} />
+          <Avatar pseudo={profil.pseudo} taille={96} presence={presence} />
           <div className="banniere__infos">
             <h1 className="banniere__pseudo">{profil.pseudo}</h1>
-            <span className="banniere__titre">{profil.titre}</span>
+            <span className="banniere__titre">{cestMoi ? `${moi.titre}, ${profil.titre.toLowerCase()}` : profil.titre}</span>
             <p className="banniere__details">
-              {!cestMoi && `${labelsPresence[profil.presence]} · `}
+              {presence && `${labelsPresence[presence]} · `}
               {profil.nombreAmis} {profil.nombreAmis > 1 ? 'amis' : 'ami'}
-              {profil.inscritLe && ` · Inscription en ${moisAnnee(profil.inscritLe)}`}
+              {cestMoi && moi.inscritLe && ` · Inscription en ${moisAnnee(moi.inscritLe)}`}
             </p>
           </div>
           <div className="banniere__actions">
@@ -115,7 +111,7 @@ export default function Profil() {
 
         <div className="zone-contenu">
           {onglet === 'parcours' ? (
-            <Parcours profil={profil} historique={historique} />
+            <Parcours profil={profil} />
           ) : (
             <ListeSucces succes={succes} />
           )}
@@ -125,8 +121,8 @@ export default function Profil() {
   );
 }
 
-function Parcours({ profil, historique }: { profil: ProfilJoueur; historique: PartieTerminee[] }) {
-  const { parties, victoires, defaites, dureeSec } = profil.statistiques;
+function Parcours({ profil: { statistiques, historique } }: { profil: ProfilJoueur }) {
+  const { parties, victoires, defaites, dureeSec } = statistiques;
 
   return (
     <div className="stat-multi">
@@ -152,31 +148,28 @@ function Parcours({ profil, historique }: { profil: ProfilJoueur; historique: Pa
 
       <section className="historique">
         <h2 className="panneau__titre">Dernières parties</h2>
-        {historique.length === 0 ? (
-          <p className="etat-vide">Aucune partie récente à afficher.</p>
+        {!historique?.length ? (
+          <p className="etat-vide">
+            {historique ? 'Aucune partie terminée pour l’instant.' : 'Seuls ses amis voient ses parties.'}
+          </p>
         ) : (
           <ul className="multi-historique">
-            {historique.map((partie) => {
-              const participant = partie.participants.find((p) => p.joueur.id === profil.id);
-              const resultat = participant?.resultat ?? partie.resultat;
-              return (
-                <li key={partie.id}>
-                  <Link to={`/historique/${partie.id}`} className="multi-partie">
-                    <span className="multi-partie__corps">
-                      <span className="multi-partie__titre">{partie.titre}</span>
-                      <span className="multi-partie__details">
-                        {universes[partie.universeId].nom} · {modeLabels[partie.mode]}
-                        {participant && ` · ${participant.personnage}`}
-                      </span>
+            {historique.map((partie) => (
+              <li key={partie.id}>
+                <Link to={`/historique/${partie.id}`} className="multi-partie">
+                  <span className="multi-partie__corps">
+                    <span className="multi-partie__titre">{partie.personnage}</span>
+                    <span className="multi-partie__details">
+                      {libelleMode(partie.mode)} · {duree(partie.dureeSec)}
                     </span>
-                    <span className="multi-partie__date">{dateCourte(partie.joueLe)}</span>
-                    <span className={`multi-resultat multi-resultat--${resultat}`}>
-                      {labelsResultat[resultat]}
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
+                  </span>
+                  <span className="multi-partie__date">{dateCourte(partie.joueLe)}</span>
+                  <span className={`multi-resultat multi-resultat--${partie.resultat}`}>
+                    {labelsResultat[partie.resultat]}
+                  </span>
+                </Link>
+              </li>
+            ))}
           </ul>
         )}
       </section>

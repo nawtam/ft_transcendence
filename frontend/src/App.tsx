@@ -48,6 +48,7 @@ function App() {
       <Route path="/amis" element={<RequireAuth><Amis /></RequireAuth>} />
       <Route path="/messages" element={<RequireAuth><Messages /></RequireAuth>} />
       <Route path="/messages/:pseudo" element={<RequireAuth><Messages /></RequireAuth>} />
+      <Route path="/messages/groupe/:groupeId" element={<RequireAuth><Messages /></RequireAuth>} />
       <Route path="/classement" element={<RequireAuth><Classement /></RequireAuth>} />
       <Route path="/sauvegardes" element={<RequireAuth><Sauvegardes /></RequireAuth>} />
       <Route path="/notifications" element={<RequireAuth><Notifications /></RequireAuth>} />

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Medal, Swords, UserCheck, UserPlus } from 'lucide-react';
 import type { Notification } from '../back/types';
-import { rejoindrePartie } from '../context/multi/games';
+import { cheminPartie } from '../context/multi/games';
 import { useSocial } from '../context/SocialContext';
 import { tempsRelatif } from '../utils/dates';
 import '../css/Notifications.css';
@@ -23,7 +23,7 @@ interface NotificationLigneProps {
 
 export default function NotificationLigne({ notification, onNaviguer }: NotificationLigneProps) {
   const navigate = useNavigate();
-  const { demandes, accepterDemande, supprimerDemande, marquerNotificationLue } = useSocial();
+  const { demandes, accepterDemande, supprimerDemande, accepterInvitation, refuserInvitation } = useSocial();
   const [erreur, setErreur] = useState('');
   const [enCours, setEnCours] = useState(false);
   const Icone = ICONES[notification.type];
@@ -33,7 +33,6 @@ export default function NotificationLigne({ notification, onNaviguer }: Notifica
     setEnCours(true);
     try {
       await action();
-      await marquerNotificationLue(notification.id);
     } catch (err) {
       setErreur(err instanceof Error ? err.message : 'Action impossible.');
     } finally {
@@ -86,22 +85,30 @@ export default function NotificationLigne({ notification, onNaviguer }: Notifica
         </>
       );
       actions = (
-        <button
-          type="button"
-          className="bouton"
-          disabled={enCours}
-          onClick={() =>
-            agir(async () => {
-              const partie = await rejoindrePartie(notification.gameId, {
-                universeId: notification.universeId,
-              });
-              onNaviguer?.();
-              navigate(`/univers/${partie.universeId}/partie/${partie.gameId}`);
-            })
-          }
-        >
-          Rejoindre
-        </button>
+        <>
+          <button
+            type="button"
+            className="bouton"
+            disabled={enCours}
+            onClick={() =>
+              agir(async () => {
+                const partie = await accepterInvitation(notification.gameId);
+                onNaviguer?.();
+                navigate(cheminPartie(partie));
+              })
+            }
+          >
+            Rejoindre
+          </button>
+          <button
+            type="button"
+            className="bouton bouton--danger"
+            disabled={enCours}
+            onClick={() => agir(() => refuserInvitation(notification.gameId))}
+          >
+            Refuser
+          </button>
+        </>
       );
       break;
     case 'succes':

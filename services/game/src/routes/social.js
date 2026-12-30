@@ -1,7 +1,7 @@
 /** Profil, amis, groupes et invitations. Les messages passent par le canal WebSocket. */
 const repo = require('../social/repo');
 const service = require('../social/service');
-const { getStats, getHistory } = require('../db/statsRepo');
+const { getStats, getHistory, getLeaderboard } = require('../db/statsRepo');
 const { limits } = require('../security/rateLimit');
 const { cleanText } = require('../security/validate');
 const { settleTable } = require('../ws/table');
@@ -39,7 +39,9 @@ function registerSocialRoutes(app, { requireAuth, tooMany }) {
     return { joueurs: query && query.length >= 2 ? await repo.searchPlayers(req.userId, query) : [] };
   });
 
-  route('get', '/players/:id/profile', (req) => service.friendProfile(req.userId, req.params.id));
+  route('get', '/profiles/:pseudo', (req) => service.playerProfile(req.userId, req.params.pseudo));
+  route('get', '/matches/:id', (req) => service.finishedMatch(req.userId, req.params.id));
+  route('get', '/leaderboard', async (req) => ({ joueurs: await getLeaderboard(req.userId, await repo.listFriendIds(req.userId)) }));
 
   route('get', '/social', (req) => service.socialState(req.userId));
   route('post', '/friends', (req) => service.requestFriend(req.userId, req.body?.userId));

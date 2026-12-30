@@ -7,12 +7,14 @@ import { useSocial } from '../context/SocialContext';
 
 interface ModaleInviterProps {
   gameId: string;
+  // Joueurs déjà dans le lobby
+  presents: string[];
   onFermer: () => void;
 }
 
 const ORDRE = { 'en-ligne': 0, 'en-partie': 1, 'hors-ligne': 2 };
 
-export default function ModaleInviter({ gameId, onFermer }: ModaleInviterProps) {
+export default function ModaleInviter({ gameId, presents, onFermer }: ModaleInviterProps) {
   const { amis } = useSocial();
   const [invites, setInvites] = useState<string[]>([]);
   const [erreur, setErreur] = useState('');
@@ -43,10 +45,10 @@ export default function ModaleInviter({ gameId, onFermer }: ModaleInviterProps) 
                 <button
                   type="button"
                   className="bouton"
-                  disabled={invites.includes(ami.id)}
+                  disabled={presents.includes(ami.id) || invites.includes(ami.id)}
                   onClick={() => inviter(ami.id)}
                 >
-                  {invites.includes(ami.id) ? 'Invité' : 'Inviter'}
+                  {presents.includes(ami.id) ? 'Présent' : invites.includes(ami.id) ? 'Invité' : 'Inviter'}
                 </button>
               </LigneJoueur>
             ))}

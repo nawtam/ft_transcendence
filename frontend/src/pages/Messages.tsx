@@ -1,48 +1,81 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Send } from 'lucide-react';
-import type { JoueurPublic, MessagePrive } from '../back/types';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, LogOut, Send, Users } from 'lucide-react';
+import { quitterGroupe } from '../back/messages';
+import type { Conversation, JoueurPublic, MessagePrive } from '../back/types';
 import Avatar from '../composants/Avatar';
 import { labelsPresence } from '../composants/LigneJoueur';
+import ModaleConfirmation from '../composants/ModaleConfirmation';
+import ModaleNouveauGroupe from '../composants/ModaleNouveauGroupe';
+import { useJoueurConnecte } from '../context/JoueurContext';
 import { useSocial } from '../context/SocialContext';
 import { heure, jourRelatif, joursEcoules, dateCourte } from '../utils/dates';
 import { useTitrePage } from '../utils/useTitrePage';
 import '../css/Messages.css';
 
 const LONGUEUR_MAX = 500;
+const AUCUN: MessagePrive[] = [];
 
+const cheminConversation = (c: Conversation) =>
+  c.type === 'groupe' ? `/messages/groupe/${c.id}` : `/messages/${c.nom}`;
+
+// /messages/:pseudo pour un ami, /messages/groupe/:groupeId pour un groupe.
 export default function Messages() {
-  const { pseudo } = useParams<{ pseudo: string }>();
+  const { pseudo, groupeId } = useParams<{ pseudo: string; groupeId: string }>();
+  const navigate = useNavigate();
   const { pret, amis, conversations } = useSocial();
-  useTitrePage(pseudo ? `Messages avec ${pseudo}` : 'Messages');
+  const [nouveauGroupe, setNouveauGroupe] = useState(false);
 
-  const memePseudo = (j: JoueurPublic) => j.pseudo.toLowerCase() === pseudo?.toLowerCase();
-  const conversation = conversations.find((c) => memePseudo(c.joueur));
+  const memeNom = (nom: string) => nom.toLowerCase() === pseudo?.toLowerCase();
+  const conversation = conversations.find((c) =>
+    c.type === 'groupe' ? c.id === groupeId : memeNom(c.nom),
+  );
   // Un ami à qui on n'a encore jamais écrit n'a pas de conversation.
-  const interlocuteur = conversation?.joueur ?? amis.find(memePseudo);
-  const sansConversation = amis.filter((ami) => !conversations.some((c) => c.joueur.id === ami.id));
+  const ami = amis.find((a) => memeNom(a.pseudo));
+  const nom = conversation?.nom ?? ami?.pseudo;
+  const ouvert = Boolean(pseudo || groupeId);
+  useTitrePage(nom ? `Messages avec ${nom}` : 'Messages');
+
+  const dejaEcrit = new Set(conversations.flatMap((c) => (c.type === 'prive' ? c.membres.map((m) => m.id) : [])));
+  const sansConversation = amis.filter((a) => !dejaEcrit.has(a.id));
 
   return (
-    <main className={`page-contenu messagerie ${pseudo ? 'messagerie--fil-ouvert' : ''}`}>
-      <h1 className="entete-page__titre messagerie__titre">Messages</h1>
+    <main className={`page-contenu messagerie ${ouvert ? 'messagerie--fil-ouvert' : ''}`}>
+      <div className="entete-page messagerie__entete">
+        <h1 className="entete-page__titre">Messages</h1>
+        <button type="button" className="bouton" onClick={() => setNouveauGroupe(true)}>
+          <Users size={16} />
+          Nouveau groupe
+        </button>
+      </div>
 
       <div className="panneau messagerie__cadre">
         <nav className="messagerie__liste" aria-label="Conversations">
           {conversations.map((c) => (
             <LigneConversation
-              key={c.joueur.id}
-              joueur={c.joueur}
-              dernier={c.messages.at(-1)}
-              nonLus={c.nonLus}
-              actif={c.joueur.id === interlocuteur?.id}
+              key={c.id}
+              conversation={c}
+              ami={c.type === 'prive' ? amis.find((a) => a.pseudo === c.nom) : undefined}
+              actif={c.id === conversation?.id}
             />
           ))}
           {sansConversation.length > 0 && (
             <>
               <p className="messagerie__separateur">Commencer une conversation</p>
-              {sansConversation.map((ami) => (
-                <LigneConversation key={ami.id} joueur={ami} nonLus={0} actif={ami.id === interlocuteur?.id} />
+              {sansConversation.map((a) => (
+                <Link
+                  key={a.id}
+                  to={`/messages/${a.pseudo}`}
+                  className={`conversation ${a.id === ami?.id ? 'conversation--active' : ''}`}
+                  aria-current={a.id === ami?.id ? 'true' : undefined}
+                >
+                  <Avatar pseudo={a.pseudo} presence={a.presence} />
+                  <span className="conversation__corps">
+                    <span className="conversation__pseudo">{a.pseudo}</span>
+                    <span className="conversation__apercu conversation__ligne">{a.titre}</span>
+                  </span>
+                </Link>
               ))}
             </>
           )}
@@ -53,56 +86,66 @@ export default function Messages() {
           )}
         </nav>
 
-        {interlocuteur ? (
-          <Fil
-            key={interlocuteur.id}
-            joueur={interlocuteur}
-            messages={conversation?.messages ?? []}
-            nonLus={conversation?.nonLus ?? 0}
-            peutEcrire={amis.some((ami) => ami.id === interlocuteur.id)}
-          />
+        {nom ? (
+          <FilOuvert key={groupeId ?? nom} nom={nom} conversation={conversation} ami={ami} />
         ) : (
           <div className="messagerie__vide">
             {pret && (
               <p className="etat-vide">
-                {pseudo ? `Tu n'as pas de conversation avec ${pseudo}.` : 'Choisis une conversation.'}
+                {groupeId && 'Tu ne fais pas partie de ce groupe.'}
+                {pseudo && `Tu n'as pas de conversation avec ${pseudo}.`}
+                {!ouvert && 'Choisis une conversation.'}
               </p>
             )}
           </div>
         )}
       </div>
+
+      {nouveauGroupe && (
+        <ModaleNouveauGroupe
+          onFermer={() => setNouveauGroupe(false)}
+          onCree={(id) => {
+            setNouveauGroupe(false);
+            navigate(`/messages/groupe/${id}`);
+          }}
+        />
+      )}
     </main>
   );
 }
 
 interface LigneConversationProps {
-  joueur: JoueurPublic;
-  dernier?: MessagePrive;
-  nonLus: number;
+  conversation: Conversation;
+  ami?: JoueurPublic;
   actif: boolean;
 }
 
-function LigneConversation({ joueur, dernier, nonLus, actif }: LigneConversationProps) {
+function LigneConversation({ conversation, ami, actif }: LigneConversationProps) {
+  const { id: monId } = useJoueurConnecte();
+  const { nom, type, membres, dernier, nonLus, date } = conversation;
+  const groupe = type === 'groupe';
+
+  let apercu = groupe ? `${membres.length} membres` : 'Aucun message';
+  if (dernier) {
+    const auteur = groupe && membres.find((m) => m.id === dernier.auteurId)?.pseudo;
+    if (dernier.auteurId === monId) apercu = `Toi : ${dernier.texte}`;
+    else apercu = auteur ? `${auteur} : ${dernier.texte}` : dernier.texte;
+  }
+
   return (
     <Link
-      to={`/messages/${joueur.pseudo}`}
+      to={cheminConversation(conversation)}
       className={`conversation ${actif ? 'conversation--active' : ''}`}
       aria-current={actif ? 'true' : undefined}
     >
-      <Avatar pseudo={joueur.pseudo} presence={joueur.presence} />
+      <Avatar pseudo={nom} groupe={groupe} presence={ami?.presence} />
       <span className="conversation__corps">
         <span className="conversation__ligne">
-          <span className="conversation__pseudo">{joueur.pseudo}</span>
-          {dernier && (
-            <span className="conversation__date">
-              {joursEcoules(dernier.envoyeLe) === 0 ? heure(dernier.envoyeLe) : dateCourte(dernier.envoyeLe)}
-            </span>
-          )}
+          <span className="conversation__pseudo">{nom}</span>
+          <span className="conversation__date">{joursEcoules(date) === 0 ? heure(date) : dateCourte(date)}</span>
         </span>
         <span className="conversation__ligne">
-          <span className={`conversation__apercu ${nonLus > 0 ? 'conversation__apercu--non-lu' : ''}`}>
-            {dernier ? `${dernier.deMoi ? 'Toi : ' : ''}${dernier.texte}` : joueur.titre}
-          </span>
+          <span className={`conversation__apercu ${nonLus > 0 ? 'conversation__apercu--non-lu' : ''}`}>{apercu}</span>
           {nonLus > 0 && <span className="compteur">{nonLus}</span>}
         </span>
       </span>
@@ -110,68 +153,147 @@ function LigneConversation({ joueur, dernier, nonLus, actif }: LigneConversation
   );
 }
 
-interface FilProps {
-  joueur: JoueurPublic;
-  messages: MessagePrive[];
-  nonLus: number;
-  peutEcrire: boolean;
+/** false quand l'onglet est caché : un message affiché là n'est pas encore lu. */
+function usePageVisible() {
+  const [visible, setVisible] = useState(!document.hidden);
+  useEffect(() => {
+    const surChangement = () => setVisible(!document.hidden);
+    document.addEventListener('visibilitychange', surChangement);
+    return () => document.removeEventListener('visibilitychange', surChangement);
+  }, []);
+  return visible;
 }
 
-function Fil({ joueur, messages, nonLus, peutEcrire }: FilProps) {
-  const { envoyerMessage, marquerConversationLue } = useSocial();
+interface FilOuvertProps {
+  nom: string;
+  conversation?: Conversation;
+  ami?: JoueurPublic;
+}
+
+function FilOuvert({ nom, conversation, ami }: FilOuvertProps) {
+  const { id: monId } = useJoueurConnecte();
+  const navigate = useNavigate();
+  const { fils, chargerFil, envoyerMessage, marquerConversationLue } = useSocial();
+  const visible = usePageVisible();
   const [brouillon, setBrouillon] = useState('');
   const [erreur, setErreur] = useState('');
+  const [chargement, setChargement] = useState(false);
+  const [depart, setDepart] = useState(false);
   const listeRef = useRef<HTMLDivElement>(null);
+  // Distance au bas du fil, à garder quand des messages plus anciens s'ajoutent au-dessus
+  const basRef = useRef(0);
+
+  const conversationId = conversation?.id;
+  const groupe = conversation?.type === 'groupe';
+  const fil = conversationId ? fils[conversationId] : undefined;
+  const messages = fil?.charge ? fil.messages : AUCUN;
+  const dernierId = messages.at(-1)?.id;
+  const nonLus = conversation?.nonLus ?? 0;
+  const aCharger = Boolean(conversationId) && !fil?.charge;
 
   useEffect(() => {
-    if (nonLus > 0) marquerConversationLue(joueur.pseudo);
-  }, [nonLus, joueur.pseudo, marquerConversationLue]);
+    if (!conversationId || !aCharger) return;
+    chargerFil(conversationId).catch(() => setErreur('Impossible de charger les messages.'));
+  }, [conversationId, aCharger, chargerFil]);
 
   useEffect(() => {
-    listeRef.current?.scrollTo({ top: listeRef.current.scrollHeight });
-  }, [messages.length]);
+    if (visible && conversationId && nonLus > 0 && dernierId) marquerConversationLue(conversationId, dernierId);
+  }, [visible, conversationId, nonLus, dernierId, marquerConversationLue]);
+
+  useLayoutEffect(() => {
+    const liste = listeRef.current;
+    if (liste) liste.scrollTop = liste.scrollHeight - basRef.current;
+    basRef.current = 0;
+  }, [messages]);
+
+  const voirAvant = async () => {
+    const liste = listeRef.current;
+    if (!conversationId || !liste) return;
+    setErreur('');
+    setChargement(true);
+    basRef.current = liste.scrollHeight - liste.scrollTop;
+    try {
+      await chargerFil(conversationId, messages[0].id);
+    } catch {
+      setErreur('Impossible de charger les messages précédents.');
+    } finally {
+      setChargement(false);
+    }
+  };
 
   const envoyer = async (event: FormEvent) => {
     event.preventDefault();
     const texte = brouillon.trim();
-    if (!texte) return;
+    if (!texte || (!conversationId && !ami)) return;
     setErreur('');
     setBrouillon('');
     try {
-      await envoyerMessage(joueur.pseudo, texte);
+      await envoyerMessage(conversationId ? { conversationId } : { to: ami!.id }, texte);
     } catch (err) {
-      // Le texte revient dans le champ pour ne pas être perdu.
-      setBrouillon(texte);
+      // Le texte revient dans le champ pour ne pas être perdu, sauf si la suite est déjà écrite.
+      setBrouillon((actuel) => actuel || texte);
       setErreur(err instanceof Error ? err.message : 'Envoi impossible.');
     }
   };
 
   return (
-    <section className="fil" aria-label={`Conversation avec ${joueur.pseudo}`}>
+    <section className="fil" aria-label={groupe ? `Groupe ${nom}` : `Conversation avec ${nom}`}>
       <header className="fil__entete">
         <Link to="/messages" className="bouton-icone fil__retour" aria-label="Retour aux conversations">
           <ArrowLeft size={20} />
         </Link>
-        <Avatar pseudo={joueur.pseudo} presence={joueur.presence} />
-        <div>
-          <Link to={`/profil/${joueur.pseudo}`} className="ligne-joueur__pseudo">
-            {joueur.pseudo}
-          </Link>
+        <Avatar pseudo={nom} groupe={groupe} presence={ami?.presence} />
+        <div className="fil__qui">
+          {groupe ? (
+            <span className="ligne-joueur__pseudo">{nom}</span>
+          ) : (
+            <Link to={`/profil/${nom}`} className="ligne-joueur__pseudo">
+              {nom}
+            </Link>
+          )}
           <p className="ligne-joueur__detail">
-            <em>{joueur.titre}</em> · {labelsPresence[joueur.presence]}
+            {groupe && conversation.membres.map((m) => (m.id === monId ? 'toi' : m.pseudo)).join(', ')}
+            {ami && (
+              <>
+                <em>{ami.titre}</em> · {labelsPresence[ami.presence]}
+              </>
+            )}
           </p>
         </div>
+        {groupe && (
+          <button
+            type="button"
+            className="bouton-icone bouton-icone--danger"
+            aria-label="Quitter le groupe"
+            title="Quitter le groupe"
+            onClick={() => setDepart(true)}
+          >
+            <LogOut size={18} />
+          </button>
+        )}
       </header>
 
       <div className="fil__messages" ref={listeRef} aria-live="polite">
-        {messages.length === 0 && <p className="etat-vide">Écris le premier message à {joueur.pseudo}.</p>}
+        {!aCharger && messages.length === 0 && (
+          <p className="etat-vide">{groupe ? 'Écris le premier message du groupe.' : `Écris le premier message à ${nom}.`}</p>
+        )}
+        {fil?.charge && !fil.complet && (
+          <button type="button" className="bouton fil__avant" onClick={voirAvant} disabled={chargement}>
+            Messages précédents
+          </button>
+        )}
         {messages.map((message, index) => {
+          const precedent = messages[index - 1];
           const jour = jourRelatif(message.envoyeLe);
-          const nouveauJour = index === 0 || jourRelatif(messages[index - 1].envoyeLe) !== jour;
+          const nouveauJour = !precedent || jourRelatif(precedent.envoyeLe) !== jour;
+          const deMoi = message.auteurId === monId;
           return (
             <Fragment key={message.id}>
               {nouveauJour && <p className="fil__jour">{jour}</p>}
-              <div className={`bulle ${message.deMoi ? 'bulle--moi' : ''}`}>
+              {groupe && !deMoi && (nouveauJour || precedent.auteurId !== message.auteurId) && (
+                <p className="fil__auteur">{message.auteur}</p>
+              )}
+              <div className={`bulle ${deMoi ? 'bulle--moi' : ''}`}>
                 <p className="bulle__texte">{message.texte}</p>
                 <time className="bulle__heure" dateTime={message.envoyeLe}>
                   {heure(message.envoyeLe)}
@@ -182,14 +304,18 @@ function Fil({ joueur, messages, nonLus, peutEcrire }: FilProps) {
         })}
       </div>
 
-      {erreur && <p className="message-erreur fil__erreur">{erreur}</p>}
-      {peutEcrire ? (
+      {erreur && (
+        <p className="message-erreur fil__erreur" role="alert">
+          {erreur}
+        </p>
+      )}
+      {groupe || ami ? (
         <form className="fil__saisie" onSubmit={envoyer}>
           <input
             className="saisie"
             type="text"
-            aria-label={`Message pour ${joueur.pseudo}`}
-            placeholder={`Écrire à ${joueur.pseudo}…`}
+            aria-label={groupe ? `Message au groupe ${nom}` : `Message pour ${nom}`}
+            placeholder={`Écrire à ${nom}…`}
             autoComplete="off"
             maxLength={LONGUEUR_MAX}
             value={brouillon}
@@ -200,7 +326,21 @@ function Fil({ joueur, messages, nonLus, peutEcrire }: FilProps) {
           </button>
         </form>
       ) : (
-        <p className="fil__ferme">Vous n'êtes plus amis : tu ne peux plus écrire à {joueur.pseudo}.</p>
+        <p className="fil__ferme">Vous n'êtes plus amis : tu ne peux plus écrire à {nom}.</p>
+      )}
+
+      {depart && conversationId && (
+        <ModaleConfirmation
+          titre="Quitter le groupe"
+          action="Quitter"
+          onConfirmer={async () => {
+            await quitterGroupe(conversationId);
+            navigate('/messages');
+          }}
+          onFermer={() => setDepart(false)}
+        >
+          Tu ne recevras plus les messages de « {nom} », et tu ne verras plus les anciens.
+        </ModaleConfirmation>
       )}
     </section>
   );
