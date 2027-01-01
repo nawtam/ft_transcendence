@@ -51,10 +51,21 @@
   margin-bottom: 0.6rem;
 }
 
-.cg-section p {
+.cg-section p,
+.cg-section li {
   color: var(--color-text);
   font-size: 1.1rem;
   line-height: 1.6;
+}
+
+.cg-section p + p,
+.cg-section ul,
+.cg-section ul + p {
+  margin-top: 0.6rem;
+}
+
+.cg-section ul {
+  padding-left: 1.5rem;
 }
 
 .cg-link {
