@@ -50,6 +50,14 @@ def test_username_case_does_not_bypass_the_limit(client: TestClient) -> None:
     assert login(client, "x", username="NAWEL").status_code == 429
 
 
+def test_username_and_email_share_the_same_limit(client: TestClient) -> None:
+    client.post("/auth/register", json=USER)
+    for i in range(8):
+        login(client, "x", username=USER["email"] if i % 2 else USER["username"])
+    assert login(client, USER["password"]).status_code == 429
+    assert login(client, USER["password"], username=USER["email"]).status_code == 429
+
+
 def test_successful_login_resets_the_counter(client: TestClient) -> None:
     client.post("/auth/register", json=USER)
     for _ in range(3):
