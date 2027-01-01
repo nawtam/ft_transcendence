@@ -2,8 +2,8 @@ import { Link } from 'react-router-dom'
 import { useTitrePage } from '../utils/useTitrePage'
 import '../css/ConditionsGenerales.css'
 
-// Adresse de contact de l'équipe : à renseigner avant l'évaluation.
-const CONTACT_EMAIL = 'contact@transcendence.example'
+// Public contact address of the team.
+const CONTACT_EMAIL = 'contactmeowprojectlegalteam@gmail.com'
 
 function ConditionsGenerales() {
   useTitrePage("Conditions d'utilisation")
@@ -13,7 +13,7 @@ function ConditionsGenerales() {
 
       <main className="cg-box">
         <h1 className="cg-title">Conditions Générales d'Utilisation</h1>
-        <p className="cg-updated">Dernière mise à jour : 15 décembre 2026</p>
+        <p className="cg-updated">Dernière mise à jour : 1er janvier 2027</p>
 
         <section className="cg-section">
           <h2>1. Objet</h2>
@@ -38,11 +38,15 @@ function ConditionsGenerales() {
         <section className="cg-section">
           <h2>3. Règles de conduite</h2>
           <p>
-            Dans les parties, les discussions de lobby et les actions de jeu, tu t'engages à ne
-            pas : tenir de propos haineux, harcelants, discriminatoires ou illégaux ; usurper
+            Dans ton pseudo, tes parties, les discussions de lobby et tes messages privés ou de
+            groupe, tu t'engages à ne pas : tenir de propos haineux, harcelants, discriminatoires ou illégaux ; usurper
             l'identité d'un autre joueur ; tenter d'accéder à des comptes ou des parties qui ne
             sont pas les tiens ; perturber le service (attaques, envoi massif de requêtes,
             exploitation de failles) ; ou contourner les règles du jeu par un moyen automatisé.
+          </p>
+          <p>
+            Tu peux bloquer un joueur depuis la page Amis, et nous signaler un abus à l'adresse
+            indiquée en bas de cette page.
           </p>
         </section>
 
@@ -62,9 +66,9 @@ function ConditionsGenerales() {
           <p>
             Les univers, personnages, textes, illustrations et le code du site sont la propriété
             de l'équipe du projet ou utilisés avec l'autorisation de leurs auteurs. Tu conserves
-            tes droits sur les messages que tu écris, et tu nous autorises à les afficher aux
-            autres joueurs de ta partie et à les conserver le temps nécessaire au
-            fonctionnement du jeu.
+            tes droits sur les messages que tu écris, et tu nous autorises à les afficher à
+            leurs destinataires (joueurs de ta partie ou membres de la conversation) et à les
+            conserver le temps nécessaire au fonctionnement du site.
           </p>
         </section>
 

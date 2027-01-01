@@ -2,8 +2,8 @@ import { Link } from 'react-router-dom'
 import { useTitrePage } from '../utils/useTitrePage'
 import '../css/ConditionsGenerales.css'
 
-// Adresse de contact de l'équipe : à renseigner avant l'évaluation.
-const CONTACT_EMAIL = 'contact@transcendence.example'
+// Public contact address of the team.
+const CONTACT_EMAIL = 'contactmeowprojectlegalteam@gmail.com'
 
 function PolitiqueConfidentialite() {
   useTitrePage('Politique de confidentialité')
@@ -13,7 +13,7 @@ function PolitiqueConfidentialite() {
 
       <main className="cg-box">
         <h1 className="cg-title">Politique de confidentialité</h1>
-        <p className="cg-updated">Dernière mise à jour : 15 décembre 2026</p>
+        <p className="cg-updated">Dernière mise à jour : 1er janvier 2027</p>
 
         <section className="cg-section">
           <h2>1. Qui est responsable de tes données ?</h2>
@@ -27,51 +27,91 @@ function PolitiqueConfidentialite() {
         <section className="cg-section">
           <h2>2. Données que nous collectons</h2>
           <p>
-            À l'inscription : ton pseudo, ton adresse email et ton mot de passe. Le mot de passe
-            n'est jamais stocké en clair, seule son empreinte (hachage argon2, avec sel) est
-            conservée. Pendant l'utilisation : la date de création du compte, un jeton de session
-            (stocké sous forme d'empreinte), l'état de tes parties (personnage, position,
-            inventaire, santé), les actions que tu saisis dans le jeu et les messages envoyés dans
-            les lobbies.
+            <strong>Ton compte :</strong> ton pseudo, ton adresse email, la date de création du
+            compte et ton mot de passe. Le mot de passe n'est jamais stocké en clair : seule son
+            empreinte (hachage argon2, avec sel) est conservée. Il en va de même pour tes jetons
+            de session.
+          </p>
+          <p>
+            <strong>Tes parties :</strong> ton personnage, sa position, son inventaire et sa santé,
+            les actions que tu écris, tes sauvegardes, l'historique de tes parties et tes
+            statistiques (victoires, défaites, expérience, temps de jeu).
+          </p>
+          <p>
+            <strong>Tes échanges avec les autres joueurs :</strong> tes amis et demandes d'ami, les
+            joueurs que tu as bloqués, tes messages privés, de groupe et de lobby, tes invitations,
+            tes notifications et la date de ta dernière visite.
+          </p>
+          <p>
+            <strong>Données techniques :</strong> ton adresse IP, le type de ton navigateur et les
+            pages demandées, enregistrés dans les journaux du serveur.
           </p>
         </section>
 
         <section className="cg-section">
           <h2>3. Pourquoi nous les utilisons</h2>
           <p>
-            Ces données servent uniquement à créer et sécuriser ton compte, à te connecter, à
-            faire fonctionner les parties (y compris la reprise après une
-            déconnexion) et à générer l'histoire. Nous ne les utilisons ni pour de la publicité,
-            ni pour du profilage, et nous ne les vendons pas.
+            Ces données servent à créer ton compte, à te connecter, à faire fonctionner les parties
+            (y compris la reprise après une déconnexion), le classement et la messagerie, et à
+            générer l'histoire : elles sont nécessaires au service que tu demandes en t'inscrivant.
+            Les données techniques servent à protéger le site, par exemple à limiter les essais de
+            mot de passe : c'est notre intérêt légitime.
+          </p>
+          <p>
+            Nous ne les utilisons ni pour de la publicité, ni pour du profilage, et nous ne les
+            vendons pas.
           </p>
         </section>
 
         <section className="cg-section">
-          <h2>4. Intelligence artificielle et prestataire tiers</h2>
+          <h2>4. Intelligence artificielle et prestataires tiers</h2>
           <p>
-            Le maître du jeu est un modèle d'intelligence artificielle fourni par la société
-            Groq. Pour produire la suite de l'histoire, le texte de tes actions et le contexte de
-            la partie lui sont transmis. Ton email et ton mot de passe ne lui sont jamais
-            transmis. Évite d'écrire des informations personnelles dans le jeu.
+            <strong>Groq :</strong> le maître du jeu est un modèle d'intelligence artificielle
+            fourni par la société américaine Groq. Pour comprendre tes actions et raconter la
+            suite, nous lui transmettons le texte de tes actions, les derniers échanges de la
+            partie et la scène en cours (lieu, personnages, inventaire). Ton email, ton mot de
+            passe, tes messages privés et de groupe ne lui sont jamais transmis. Évite d'écrire des
+            informations personnelles dans tes actions de jeu.
+          </p>
+          <p>
+            <strong>Google Fonts :</strong> les polices d'écriture du site sont chargées depuis les
+            serveurs de Google, qui reçoit donc ton adresse IP et le type de ton navigateur.
+          </p>
+          <p>
+            Ces deux sociétés peuvent traiter ces données en dehors de l'Union européenne.
           </p>
         </section>
 
         <section className="cg-section">
           <h2>5. Cookies et stockage local</h2>
           <p>
-            Le site utilise un seul cookie, strictement nécessaire : il maintient ta session
-            ouverte et n'est envoyé qu'aux routes d'authentification. Nous n'utilisons aucun
-            cookie publicitaire ni outil de mesure d'audience, et ce cookie ne demande donc pas
-            de consentement préalable.
+            Le site utilise deux cookies, strictement nécessaires pour rester connecté :
+          </p>
+          <ul>
+            <li>
+              <strong>access_token</strong> prouve ton identité à chaque demande. Il dure 15
+              minutes.
+            </li>
+            <li>
+              <strong>refresh_token</strong> sert à renouveler le premier. Il dure 7 jours et n'est
+              envoyé qu'aux routes d'authentification.
+            </li>
+          </ul>
+          <p>
+            Ils sont supprimés quand tu te déconnectes. Nous n'utilisons aucun cookie publicitaire,
+            aucun outil de mesure d'audience ni le stockage local du navigateur. Ces cookies ne
+            demandent donc pas de consentement préalable.
           </p>
         </section>
 
         <section className="cg-section">
           <h2>6. Durée de conservation</h2>
           <p>
-            Les données de compte sont conservées tant que ton compte existe. Les jetons de
-            session expirent au bout de 7 jours. Les données de partie sont conservées tant que
-            la partie existe ou jusqu'à la suppression du compte.
+            Les données de ton compte, tes messages, tes amis, tes statistiques et ton historique
+            sont conservés tant que ton compte existe. Tes sauvegardes manuelles le sont jusqu'à ce
+            que tu les supprimes ; seules les 20 dernières sauvegardes automatiques sont gardées.
+            Les sessions expirent au bout de 7 jours et les notifications sont effacées après 30
+            jours.
           </p>
         </section>
 
@@ -98,8 +138,14 @@ function PolitiqueConfidentialite() {
         <section className="cg-section">
           <h2>9. Partage avec d'autres joueurs</h2>
           <p>
-            Ton pseudo et tes messages sont visibles des autres joueurs de la partie ou du lobby
-            que tu rejoins. Ton adresse email n'est jamais affichée aux autres joueurs.
+            Tous les joueurs connectés peuvent voir ton pseudo, ton avatar, tes statistiques et ta
+            place au classement. Seuls tes amis voient si tu es en ligne et l'historique de tes
+            parties.
+          </p>
+          <p>
+            Tes actions et tes messages de lobby sont visibles des joueurs de la même partie. Tes
+            messages privés et de groupe ne sont visibles que des membres de la conversation. Ton
+            adresse email n'est jamais affichée aux autres joueurs.
           </p>
         </section>
 
