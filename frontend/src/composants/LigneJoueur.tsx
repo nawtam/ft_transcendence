@@ -26,7 +26,7 @@ export default function LigneJoueur({
 }: LigneJoueurProps) {
   return (
     <li className={`ligne-joueur ${boutonsLarges ? 'ligne-joueur--boutons' : ''}`}>
-      <Avatar pseudo={joueur.pseudo} presence={masquerPresence ? undefined : joueur.presence} />
+      <Avatar pseudo={joueur.pseudo} image={joueur.avatar} presence={masquerPresence ? undefined : joueur.presence} />
       <div className="ligne-joueur__infos">
         <Link to={`/profil/${joueur.pseudo}`} className="ligne-joueur__pseudo">
           {joueur.pseudo}

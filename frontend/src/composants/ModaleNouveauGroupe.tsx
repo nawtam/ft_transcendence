@@ -60,7 +60,7 @@ export default function ModaleNouveauGroupe({ onFermer, onCree }: ModaleNouveauG
             <legend className="modale__label">Avec qui ?</legend>
             {amis.map((ami) => (
               <label key={ami.id} className="choix-membres__ami">
-                <Avatar pseudo={ami.pseudo} taille={34} presence={ami.presence} />
+                <Avatar pseudo={ami.pseudo} image={ami.avatar} taille={34} presence={ami.presence} />
                 <span className="choix-membres__pseudo">{ami.pseudo}</span>
                 <input
                   type="checkbox"

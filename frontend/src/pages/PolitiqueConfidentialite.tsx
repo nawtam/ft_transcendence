@@ -28,7 +28,8 @@ function PolitiqueConfidentialite() {
           <h2>2. Données que nous collectons</h2>
           <p>
             <strong>Ton compte :</strong> ton pseudo, ton adresse email, la date de création du
-            compte et ton mot de passe. Le mot de passe n'est jamais stocké en clair : seule son
+            compte, ton mot de passe et, si tu en ajoutes une, ton image d'avatar. Tu peux la
+            retirer à tout moment dans tes paramètres. Le mot de passe n'est jamais stocké en clair : seule son
             empreinte (hachage argon2, avec sel) est conservée. Il en va de même pour tes jetons
             de session.
           </p>

@@ -7,6 +7,8 @@ export type Presence = 'en-ligne' | 'en-partie' | 'hors-ligne';
 export interface JoueurPublic {
   id: string;
   pseudo: string;
+  // Image URL, or null for the default avatar
+  avatar: string | null;
   titre: string;
   presence: Presence;
 }
@@ -39,7 +41,9 @@ export interface Conversation {
   type: 'prive' | 'groupe';
   // Nom du groupe, ou pseudo de l'autre joueur
   nom: string;
-  membres: { id: string; pseudo: string }[];
+  // The other player's avatar; always null for a group
+  avatar: string | null;
+  membres: { id: string; pseudo: string; avatar: string | null }[];
   nonLus: number;
   // Début du dernier message
   dernier: { auteurId: string; texte: string } | null;
@@ -114,6 +118,7 @@ export interface DetailPartieTerminee extends PartieJouee {
   participants: {
     id: string;
     pseudo: string;
+    avatar: string | null;
     personnage: string;
     classe: string;
     resultat: Resultat;

@@ -70,7 +70,7 @@ export default function Profil() {
     <main className="page-contenu">
       <div className="box-main">
         <header className="banniere">
-          <Avatar pseudo={profil.pseudo} taille={96} presence={presence} />
+          <Avatar pseudo={profil.pseudo} image={profil.avatar} taille={96} presence={presence} />
           <div className="banniere__infos">
             <h1 className="banniere__pseudo">{profil.pseudo}</h1>
             <span className="banniere__titre">{cestMoi ? `${moi.titre}, ${profil.titre.toLowerCase()}` : profil.titre}</span>

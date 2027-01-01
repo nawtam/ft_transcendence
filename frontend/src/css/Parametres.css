@@ -189,3 +189,33 @@
     padding: 1.25rem 1rem;
   }
 }
+
+/* ---------- Avatar ---------- */
+.avatar-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.avatar-picker__button {
+  position: relative;
+  cursor: pointer;
+}
+
+.avatar-picker__button--busy {
+  opacity: 0.6;
+}
+
+/* Hidden but still reachable with the keyboard. */
+.avatar-picker__button input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.avatar-picker__button:focus-within {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}

@@ -68,7 +68,7 @@ export default function Messages() {
                   className={`conversation ${a.id === ami?.id ? 'conversation--active' : ''}`}
                   aria-current={a.id === ami?.id ? 'true' : undefined}
                 >
-                  <Avatar pseudo={a.pseudo} presence={a.presence} />
+                  <Avatar pseudo={a.pseudo} image={a.avatar} presence={a.presence} />
                   <span className="conversation__corps">
                     <span className="conversation__pseudo">{a.pseudo}</span>
                     <span className="conversation__apercu conversation__ligne">{a.titre}</span>
@@ -136,7 +136,7 @@ function LigneConversation({ conversation, ami, actif }: LigneConversationProps)
       className={`conversation ${actif ? 'conversation--active' : ''}`}
       aria-current={actif ? 'true' : undefined}
     >
-      <Avatar pseudo={nom} groupe={groupe} presence={ami?.presence} />
+      <Avatar pseudo={nom} image={conversation.avatar} groupe={groupe} presence={ami?.presence} />
       <span className="conversation__corps">
         <span className="conversation__ligne">
           <span className="conversation__pseudo">{nom}</span>
@@ -229,7 +229,7 @@ function FilOuvert({ nom, conversation, ami }: FilOuvertProps) {
         <Link to="/messages" className="bouton-icone fil__retour" aria-label="Retour aux conversations">
           <ArrowLeft size={20} />
         </Link>
-        <Avatar pseudo={nom} groupe={groupe} presence={ami?.presence} />
+        <Avatar pseudo={nom} image={conversation?.avatar ?? ami?.avatar} groupe={groupe} presence={ami?.presence} />
         <div className="fil__qui">
           {groupe ? (
             <span className="ligne-joueur__pseudo">{nom}</span>

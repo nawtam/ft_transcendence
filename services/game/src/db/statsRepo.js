@@ -1,5 +1,6 @@
 /** Historique des parties terminées et statistiques du joueur. */
 const { pool } = require('./gamesRepo');
+const { avatarUrl } = require('./avatarsRepo');
 
 const XP_PER_LEVEL = 500;
 const levelOf = (xp) => 1 + Math.floor(xp / XP_PER_LEVEL);
@@ -91,7 +92,7 @@ async function getHistory(userId, limit = 30) {
 async function getMatch(id) {
   const { rows } = await pool.query(
     `SELECT h.id, h.game_mode, h.duration_sec, h.played_at, p.user_id, p.character_id, p.character_name, p.result, p.xp_gained,
-            coalesce(pr.username, 'Aventurier') AS username
+            coalesce(pr.username, 'Aventurier') AS username, ${avatarUrl('p.user_id')} AS avatar
      FROM match_history h JOIN match_players p ON p.match_id = h.id LEFT JOIN profiles pr ON pr.user_id = p.user_id
      WHERE h.id = $1 ORDER BY p.xp_gained DESC, username`,
     [id],
@@ -106,6 +107,7 @@ async function getMatch(id) {
     joueurs: rows.map((r) => ({
       id: r.user_id,
       pseudo: r.username,
+      avatar: r.avatar,
       personnageId: r.character_id,
       personnage: r.character_name,
       resultat: r.result === 'victory' ? 'victoire' : 'defaite',
@@ -121,7 +123,7 @@ async function getMatch(id) {
 async function getLeaderboard(userId, friendIds, limit = 100) {
   const { rows } = await pool.query(
     `SELECT * FROM (
-       SELECT p.user_id AS id, p.username AS pseudo, coalesce(s.games_played, 0) AS parties, coalesce(s.victories, 0) AS victoires,
+       SELECT p.user_id AS id, p.username AS pseudo, ${avatarUrl('p.user_id')} AS avatar, coalesce(s.games_played, 0) AS parties, coalesce(s.victories, 0) AS victoires,
               coalesce(s.defeats, 0) AS defaites, coalesce(s.total_xp, 0) AS xp,
               row_number() OVER (ORDER BY coalesce(s.victories, 0) DESC, coalesce(s.victories::float / nullif(s.games_played, 0), 0) DESC,
                                           coalesce(s.total_xp, 0) DESC, lower(p.username))::int AS rang

@@ -396,7 +396,44 @@ test('fin de partie : inscrite une seule fois au profil', { skip }, async () => 
   assert.deepEqual([joueurs.length, joueurs[0].pseudo, joueurs[0].classe], [1, dan, 'Chevalier']);
   assert.equal((await call(eve, 'GET', `/matches/${matchId}`)).status, 404);
   assert.equal((await call(eve, 'GET', '/matches/abc')).status, 404);
-  assert.equal((await call(dan, 'POST', '/me/avatar', { avatar: 'dragon' })).status, 200);
-  assert.equal((await call(dan, 'POST', '/me/avatar', { avatar: '../../x' })).status, 400);
   game.ws.close();
+});
+
+test('avatar: upload, display everywhere, removal', { skip }, async () => {
+  const image = require('./avatarSample').jpeg(256, 256).toString('base64');
+  await call(dan, 'POST', `/friends/${eve}/remove`, {});
+  await befriend(dan, eve);
+  const e = await social(eve);
+  const avatarOf = async (id) => (await call(eve, 'GET', `/profiles/${id}`)).body.avatar;
+  assert.equal(await avatarOf(dan), null, 'default avatar');
+  assert.equal((await call(dan, 'POST', '/me/avatar', { image: 'bm90IGFuIGltYWdl' })).status, 400);
+  assert.equal((await call(dan, 'POST', '/me/avatar', { image })).status, 200);
+  await pause(60);
+  const url = await avatarOf(dan);
+  assert.match(url, new RegExp(`^/api/game/avatars/${dan}\\?v=\\d+$`));
+  assert.equal(e.last('social_state').amis.find((f) => f.id === dan).avatar, url, 'friends see it live');
+  const ranking = (await call(eve, 'GET', '/leaderboard')).body.joueurs;
+  assert.equal(ranking.find((p) => p.id === dan).avatar, url);
+
+  const get = (id, headers) => fetch(`http://127.0.0.1:${port}/avatars/${id}`, { headers });
+  const res = await get(dan, { Cookie: cookie(eve) });
+  assert.deepEqual([res.status, res.headers.get('content-type')], [200, 'image/jpeg']);
+  assert.equal(Buffer.from(await res.arrayBuffer()).toString('base64'), image);
+  assert.equal((await get(dan)).status, 401, 'signed-in players only');
+  assert.equal((await get(eve, { Cookie: cookie(dan) })).status, 404);
+
+  assert.equal((await call(dan, 'POST', '/me/avatar/delete', {})).status, 200);
+  assert.equal(await avatarOf(dan), null);
+  e.ws.close();
+});
+
+test('rename: the profile follows the name of the session, and friends see it live', { skip }, async () => {
+  const e = await social(eve);
+  const renamed = `new${dan}`;
+  const token = jwt.sign({ type: 'access', username: renamed }, privateKey, { algorithm: 'RS256', issuer: 'auth', audience: 'rpg', subject: dan, expiresIn: 600 });
+  const res = await fetch(`http://127.0.0.1:${port}/me`, { headers: { Cookie: `access_token=${token}` } });
+  assert.equal((await res.json()).pseudo, renamed);
+  await pause(60);
+  assert.equal(e.last('social_state').amis.find((f) => f.id === dan).pseudo, renamed);
+  e.ws.close();
 });

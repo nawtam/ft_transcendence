@@ -138,3 +138,17 @@ test('Vault : secrets lus avec l’AppRole, puis jeton révoqué', async (t) => 
   await assert.rejects(loadSecrets(env));
   assert.equal(await loadSecrets({}), null);
 });
+
+test('avatar: only a small 256 x 256 JPEG is accepted', () => {
+  const { decodeAvatar, MAX_AVATAR_BYTES } = require('../src/security/avatar');
+  const { jpeg } = require('./avatarSample');
+  const good = jpeg(256, 256);
+  assert.deepEqual(decodeAvatar(good.toString('base64')), good);
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const heavy = Buffer.concat([good, Buffer.alloc(MAX_AVATAR_BYTES)]);
+  const truncated = good.subarray(0, 6);
+  for (const bad of [png, heavy, truncated, jpeg(60000, 60000), Buffer.from('<svg onload=alert(1)>')]) {
+    assert.equal(decodeAvatar(bad.toString('base64')), null);
+  }
+  for (const bad of [undefined, null, 42, {}, '', 'not base64!', 'data:image/jpeg;base64,/9j/']) assert.equal(decodeAvatar(bad), null);
+});

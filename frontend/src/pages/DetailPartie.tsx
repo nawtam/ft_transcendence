@@ -81,7 +81,7 @@ export default function DetailPartie() {
         <ul className="liste-joueurs">
           {partie.participants.map((participant) => (
             <li key={participant.id} className="ligne-joueur">
-              <Avatar pseudo={participant.pseudo} />
+              <Avatar pseudo={participant.pseudo} image={participant.avatar} />
               <div className="ligne-joueur__infos">
                 <Link to={`/profil/${participant.pseudo}`} className="ligne-joueur__pseudo">
                   {participant.pseudo}
