@@ -59,6 +59,13 @@ CREATE TABLE IF NOT EXISTS profiles (
 );
 CREATE INDEX IF NOT EXISTS idx_profiles_username ON profiles (lower(username));
 
+-- Uploaded avatars (JPEG, 256 x 256). No row means the default avatar.
+CREATE TABLE IF NOT EXISTS avatars (
+    user_id TEXT PRIMARY KEY REFERENCES profiles (user_id) ON DELETE CASCADE,
+    image BYTEA NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- Une seule ligne par paire : user_a est toujours le plus petit des deux identifiants.
 CREATE TABLE IF NOT EXISTS friendships (
     user_a TEXT NOT NULL,

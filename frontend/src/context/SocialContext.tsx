@@ -16,6 +16,8 @@ import { useJoueur } from './JoueurContext';
 // changement par le canal en direct : rien n'est relu à intervalle régulier.
 
 interface Etat {
+  // The signed-in player's avatar, or null for the default one
+  myAvatar: string | null;
   amis: JoueurPublic[];
   demandes: Demande[];
   bloques: JoueurPublic[];
@@ -25,7 +27,7 @@ interface Etat {
   partie: PartieEnCours | null;
 }
 
-const VIDE: Etat = { amis: [], demandes: [], bloques: [], conversations: [], notifications: [], partie: null };
+const VIDE: Etat = { myAvatar: null, amis: [], demandes: [], bloques: [], conversations: [], notifications: [], partie: null };
 
 interface SocialContextType extends Etat {
   pret: boolean;
@@ -57,11 +59,12 @@ const SocialContext = createContext<SocialContextType | null>(null);
 
 /* ---------- Ce que le serveur envoie ---------- */
 
-interface ConversationRecue extends Omit<Conversation, 'nom'> {
+interface ConversationRecue extends Omit<Conversation, 'nom' | 'avatar'> {
   titre: string;
 }
 
 interface EtatRecu {
+  moi: CarteJoueur | null;
   amis: CarteJoueur[];
   recues: (CarteJoueur & { date: string })[];
   envoyees: (CarteJoueur & { date: string })[];
@@ -97,10 +100,11 @@ function versNotification({ id, type, ref, titre, lue, date, deId, de }: Notific
   }
 }
 
-const versConversation = ({ titre, ...c }: ConversationRecue, monId: string): Conversation => ({
-  ...c,
-  nom: c.type === 'groupe' ? titre : (c.membres.find((membre) => membre.id !== monId)?.pseudo ?? 'Aventurier'),
-});
+const versConversation = ({ titre, ...c }: ConversationRecue, monId: string): Conversation => {
+  if (c.type === 'groupe') return { ...c, nom: titre, avatar: null };
+  const other = c.membres.find((membre) => membre.id !== monId);
+  return { ...c, nom: other?.pseudo ?? 'Aventurier', avatar: other?.avatar ?? null };
+};
 
 function versEtat(recu: EtatRecu, monId: string): Etat {
   const versDemande = (sens: Demande['sens']) => (carte: CarteJoueur & { date: string }): Demande => ({
@@ -110,6 +114,7 @@ function versEtat(recu: EtatRecu, monId: string): Etat {
     creeLe: carte.date,
   });
   return {
+    myAvatar: recu.moi?.avatar ?? null,
     amis: recu.amis.map(versJoueur),
     demandes: [...recu.recues.map(versDemande('recue')), ...recu.envoyees.map(versDemande('envoyee'))],
     bloques: recu.bloques.map(versJoueur),

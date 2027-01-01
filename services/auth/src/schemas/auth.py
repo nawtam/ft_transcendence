@@ -28,6 +28,10 @@ class RegisterRequest(BaseModel):
         return self
 
 
+class UsernameRequest(BaseModel):
+    username: Username
+
+
 class LoginRequest(BaseModel):
     # Username or email; 254 is the longest valid email address.
     username: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=254)]

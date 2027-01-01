@@ -10,8 +10,6 @@ const { get, CLASS_LABELS } = require('../game/content');
 const MAX_MESSAGE = 500;
 const MAX_GROUP_TITLE = 40;
 const MAX_GROUP = 12;
-// Emblèmes dessinés dans le site : pas de fichier envoyé, donc rien à filtrer.
-const AVATARS = ['epee', 'bouclier', 'couronne', 'dragon', 'flamme', 'lune', 'fleur', 'tour', 'loup', 'grimoire', 'potion', 'corbeau'];
 
 const no = (error, status = 400) => ({ ok: false, status, error });
 const slow = (quota) => no(`Doucement ! Réessaie dans ${quota.retryAfter} s.`, 429);
@@ -264,4 +262,4 @@ async function announceResume(game, userId) {
   }
 }
 
-module.exports = { AVATARS, playerProfile, finishedMatch, socialState, refresh, announcePresence, requestFriend, changeFriend, sendMessage, createGroup, leaveGroup, inviteToGame, answerInvitation, announceResume, cancelInvitation, readNotifications };
+module.exports = { playerProfile, finishedMatch, socialState, refresh, announcePresence, requestFriend, changeFriend, sendMessage, createGroup, leaveGroup, inviteToGame, answerInvitation, announceResume, cancelInvitation, readNotifications };

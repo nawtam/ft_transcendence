@@ -29,6 +29,8 @@ const PING_INTERVAL_MS = 30000;
 
 const app = express();
 app.disable('x-powered-by');
+// Only the avatar route accepts a larger body: 40 KB of image is about 55 KB in base64.
+app.use('/me/avatar', express.json({ limit: '60kb' }));
 app.use(express.json({ limit: '16kb' }));
 
 app.use((req, res, next) => {

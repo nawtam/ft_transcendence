@@ -298,6 +298,13 @@
   font-weight: 600;
 }
 
+.avatar-joueur__image {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
 .avatar-joueur--hors-ligne {
   background: var(--color-bg-elevated);
   box-shadow: inset 0 0 0 1px var(--gold-30);

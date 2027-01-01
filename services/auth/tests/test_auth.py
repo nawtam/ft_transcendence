@@ -171,3 +171,27 @@ def test_session_clears_a_bad_refresh_token(client: TestClient) -> None:
     assert r.json()["user"] is None
     assert REFRESH_COOKIE_NAME in r.headers["set-cookie"]
 
+
+def test_change_username(client: TestClient) -> None:
+    register(client, username="Other", email="other@exemple.fr")
+    client.cookies.clear()
+    assert client.post("/auth/me/username", json={"username": "Zoe"}).status_code == 401
+
+    register(client)
+    user_id = client.get("/auth/me").json()["id"]
+    for bad in ("ab", "no spaces", "<b>x</b>", "x" * 33):
+        assert client.post("/auth/me/username", json={"username": bad}).status_code == 422
+    assert client.post("/auth/me/username", json={"username": "OTHER"}).status_code == 409
+    assert client.get("/auth/me").json()["username"] == "Nawel"
+
+    # Changing only the case of your own name is allowed.
+    for name in ("nawel", "Zoe"):
+        r = client.post("/auth/me/username", json={"username": name})
+        assert r.status_code == 200
+        assert (r.json()["id"], r.json()["username"]) == (user_id, name)
+        assert decode_access_token(client.cookies[ACCESS_COOKIE_NAME])["username"] == name
+
+    # The session goes on, and the old name no longer works.
+    assert client.post("/auth/refresh").status_code == 204
+    old = client.post("/auth/login", json={"username": "Nawel", "password": USER["password"]})
+    assert old.status_code == 401

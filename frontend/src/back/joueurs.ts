@@ -14,13 +14,15 @@ import type {
 export interface CarteJoueur {
   id: string;
   pseudo: string;
+  avatar: string | null;
   niveau: number;
   statut?: Presence | null;
 }
 
-export const versJoueur = ({ id, pseudo, niveau, statut }: CarteJoueur) => ({
+export const versJoueur = ({ id, pseudo, avatar, niveau, statut }: CarteJoueur) => ({
   id,
   pseudo,
+  avatar,
   titre: `Niveau ${niveau}`,
   presence: statut ?? ('hors-ligne' as const),
 });
@@ -71,7 +73,7 @@ interface PartieRecue {
   mode: PartieTerminee['mode'];
   date: string;
   secondes: number;
-  joueurs: { id: string; pseudo: string; personnage: string; classe: string; resultat: string; xp: number }[];
+  joueurs: { id: string; pseudo: string; avatar: string | null; personnage: string; classe: string; resultat: string; xp: number }[];
 }
 
 export async function getPartieTerminee(id: string): Promise<DetailPartieTerminee | null> {

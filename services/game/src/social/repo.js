@@ -5,6 +5,7 @@
  * n'est lue ou écrite qu'en passant par conversation_members.
  */
 const { pool } = require('../db/gamesRepo');
+const { avatarUrl } = require('../db/avatarsRepo');
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const PAGE = 40;
@@ -17,7 +18,7 @@ const did = async (sql, args) => (await pool.query(sql, args)).rowCount > 0;
 const pair = (a, b) => (a < b ? [a, b] : [b, a]);
 
 const LEVEL = '1 + coalesce(s.total_xp, 0) / 500 AS niveau';
-const CARD = `p.user_id AS id, p.username AS pseudo, p.avatar, ${LEVEL}`;
+const CARD = `p.user_id AS id, p.username AS pseudo, ${avatarUrl('p.user_id')} AS avatar, ${LEVEL}`;
 
 // --- Profils -------------------------------------------------------------------
 
@@ -31,7 +32,6 @@ async function touchProfile(userId, username) {
 
 const seen = (userId) => pool.query('UPDATE profiles SET last_seen = now() WHERE user_id = $1', [userId]);
 const getProfile = (userId) => one(`SELECT ${CARD} FROM profiles p LEFT JOIN player_stat s USING (user_id) WHERE p.user_id = $1`, [userId]);
-const setAvatar = (userId, avatar) => did('UPDATE profiles SET avatar = $2 WHERE user_id = $1', [userId, avatar]);
 
 /** Le compte qui porte ce pseudo aujourd'hui, sans tenir compte des majuscules. */
 const findByName = (username) => one(
@@ -117,7 +117,7 @@ async function createGroup(owner, title, members) {
 
 const VIEW = `
   SELECT c.id, c.kind AS type, c.title AS titre, c.last_message_at AS date,
-    (SELECT json_agg(json_build_object('id', p.user_id, 'pseudo', p.username, 'avatar', p.avatar) ORDER BY p.username)
+    (SELECT json_agg(json_build_object('id', p.user_id, 'pseudo', p.username, 'avatar', ${avatarUrl('p.user_id')}) ORDER BY p.username)
      FROM conversation_members o JOIN profiles p ON p.user_id = o.user_id WHERE o.conversation_id = c.id) AS membres,
     (SELECT count(*)::int FROM messages x WHERE x.conversation_id = c.id AND x.id > m.last_read_id AND x.author_id <> $1
        AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.user_id = $1 AND b.blocked_id = x.author_id)) AS "nonLus",
@@ -182,7 +182,7 @@ const invite = (gameId, from, to) => pool.query(
   [gameId, to, from],
 );
 const listInvitations = (userId) => all(
-  `SELECT i.game_id AS "gameId", i.created_at AS date, i.from_user AS "deId", p.username AS de, p.avatar
+  `SELECT i.game_id AS "gameId", i.created_at AS date, i.from_user AS "deId", p.username AS de, ${avatarUrl('p.user_id')} AS avatar
    FROM game_invitations i JOIN profiles p ON p.user_id = i.from_user
    WHERE i.to_user = $1 AND i.created_at > now() - interval '1 day' ORDER BY i.created_at DESC`,
   [userId],
@@ -213,7 +213,7 @@ const dropNotification = (userId, type, ref) => pool.query('DELETE FROM notifica
 const readNotifications = (userId) => did('UPDATE notifications SET read = true WHERE user_id = $1 AND NOT read', [userId]);
 
 module.exports = {
-  UUID, touchProfile, seen, getProfile, findByName, setAvatar, searchPlayers,
+  UUID, touchProfile, seen, getProfile, findByName, searchPlayers,
   listRelations, listFriendIds, areFriends, isBlocked, listBlocked, requestFriend, acceptFriend, removeFriend, block, unblock,
   openPrivate, createGroup, listConversations, getConversation, membersFor, blockersOf, addMessage, listMessages, markRead, leaveGroup,
   invite, listInvitations, takeInvitation,

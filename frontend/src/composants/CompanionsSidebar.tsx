@@ -66,7 +66,7 @@ function Compagnon({ ami }: { ami: JoueurPublic }) {
   return (
     <div className="companion-row">
       <Link to={`/profil/${ami.pseudo}`} className="companion-profil">
-        <Avatar pseudo={ami.pseudo} taille={36} presence={ami.presence} />
+        <Avatar pseudo={ami.pseudo} image={ami.avatar} taille={36} presence={ami.presence} />
         <span className="companion-info">
           <span className="companion-name">{ami.pseudo}</span>
           <span className="companion-statut">

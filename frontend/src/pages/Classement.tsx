@@ -76,7 +76,7 @@ export default function Classement() {
                   <td className={`classement__rang classement__rang--${rang}`}>{rang}</td>
                   <td className="classement__joueur">
                     <Link to={joueur.id === moi.id ? '/profil' : `/profil/${joueur.pseudo}`}>
-                      <Avatar pseudo={joueur.pseudo} taille={36} />
+                      <Avatar pseudo={joueur.pseudo} image={joueur.avatar} taille={36} />
                       <span>
                         <span className="classement__pseudo">
                           {joueur.pseudo}

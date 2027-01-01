@@ -3,7 +3,9 @@ const repo = require('../social/repo');
 const service = require('../social/service');
 const { getStats, getHistory, getLeaderboard } = require('../db/statsRepo');
 const { limits } = require('../security/rateLimit');
-const { cleanText } = require('../security/validate');
+const { cleanId, cleanText } = require('../security/validate');
+const { decodeAvatar } = require('../security/avatar');
+const { saveAvatar, deleteAvatar, readAvatar } = require('../db/avatarsRepo');
 const { settleTable } = require('../ws/table');
 
 function registerSocialRoutes(app, { requireAuth, tooMany }) {
@@ -19,16 +21,38 @@ function registerSocialRoutes(app, { requireAuth, tooMany }) {
     }
   });
 
+  /** Pushes the new profile to the player and their friends. */
+  const refreshWithFriends = async (userId) => service.refresh(userId, ...(await repo.listFriendIds(userId)));
+
   route('get', '/me', async (req) => {
+    const before = await repo.getProfile(req.userId);
     await repo.touchProfile(req.userId, req.username);
+    // Renamed since the last visit: friends see the new name right away.
+    if (before && before.pseudo !== req.username) await refreshWithFriends(req.userId);
     const [profil, stats, historique] = await Promise.all([repo.getProfile(req.userId), getStats(req.userId), getHistory(req.userId)]);
-    return { ...profil, stats, historique, avatars: service.AVATARS };
+    return { ...profil, stats, historique };
   });
-  route('post', '/me/avatar', async (req) => {
-    if (!service.AVATARS.includes(req.body?.avatar)) return { ok: false, status: 400, error: 'Emblème inconnu.' };
-    await repo.setAvatar(req.userId, req.body.avatar);
-    await service.refresh(req.userId, ...(await repo.listFriendIds(req.userId)));
+  route('post', '/me/avatar', async (req, res) => {
+    const quota = limits.avatar.take(req.userId);
+    if (!quota.ok) return tooMany(res, quota.retryAfter, 'Trop de changements d’image. Réessaie dans quelques minutes.');
+    const image = decodeAvatar(req.body?.image);
+    if (!image) return { ok: false, status: 400, error: 'Cette image ne peut pas servir d’avatar.' };
+    // The avatar belongs to a profile, which must exist first.
+    await repo.touchProfile(req.userId, req.username);
+    await saveAvatar(req.userId, image);
+    await refreshWithFriends(req.userId);
     return { ok: true };
+  });
+  route('post', '/me/avatar/delete', async (req) => {
+    await deleteAvatar(req.userId);
+    await refreshWithFriends(req.userId);
+    return { ok: true };
+  });
+  route('get', '/avatars/:id', async (req, res) => {
+    const id = cleanId(req.params.id);
+    const image = id && (await readAvatar(id));
+    if (!image) return { ok: false, status: 404, error: 'Aucune image.' };
+    return res.set('Cache-Control', 'private, max-age=86400').type('image/jpeg').send(image);
   });
 
   route('get', '/players', async (req, res) => {

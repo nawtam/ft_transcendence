@@ -1,17 +1,20 @@
 import { useEffect, useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import type { ChangeEvent, FormEvent, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Lock } from 'lucide-react';
 import {
   changerEmail,
   changerMotDePasse,
-  changerPseudo,
+  changeUsername,
   enregistrerPreferences,
   getPreferences,
   getTitres,
+  removeAvatar,
   supprimerCompte,
+  uploadAvatar,
 } from '../back/compte';
 import type { Preferences, Titre } from '../back/types';
+import Avatar from '../composants/Avatar';
 import Modale from '../composants/Modale';
 import { useJoueur, useJoueurConnecte } from '../context/JoueurContext';
 import { useSocial } from '../context/SocialContext';
@@ -24,6 +27,7 @@ export default function Parametres() {
   return (
     <main className="page-contenu parametres">
       <h1 className="entete-page__titre parametres__titre">Paramètres</h1>
+      <AvatarSection />
       <SectionTitre />
       <SectionCompte />
       <SectionPreferences />
@@ -39,6 +43,53 @@ function Section({ titre, aide, children }: { titre: string; aide?: string; chil
       {aide && <p className="parametres__aide">{aide}</p>}
       {children}
     </section>
+  );
+}
+
+/* ---------- Avatar ---------- */
+
+function AvatarSection() {
+  const joueur = useJoueurConnecte();
+  const { myAvatar } = useSocial();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const save = async (action: () => Promise<void>) => {
+    setError('');
+    setSaving(true);
+    try {
+      await action();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Enregistrement impossible.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const onPick = (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.target;
+    const file = input.files?.[0];
+    // Cleared so that picking the same file again still triggers a change.
+    input.value = '';
+    if (file) save(() => uploadAvatar(file));
+  };
+
+  return (
+    <Section titre="Avatar" aide="Une image JPEG, PNG ou WebP. Elle est recadrée en carré et visible par les autres joueurs.">
+      <div className="avatar-picker">
+        <Avatar pseudo={joueur.pseudo} image={myAvatar} taille={96} />
+        <label className={`bouton avatar-picker__button ${saving ? 'avatar-picker__button--busy' : ''}`}>
+          {saving ? 'Enregistrement…' : 'Choisir une image'}
+          <input type="file" accept="image/jpeg,image/png,image/webp" disabled={saving} onChange={onPick} />
+        </label>
+        {myAvatar && (
+          <button type="button" className="bouton" disabled={saving} onClick={() => save(removeAvatar)}>
+            Retirer
+          </button>
+        )}
+      </div>
+      <div role="status">{error && <p className="message-erreur">{error}</p>}</div>
+    </Section>
   );
 }
 
@@ -174,7 +225,7 @@ function SectionCompte() {
         succes="Pseudo modifié."
         desactive={pseudo === joueur.pseudo || !PSEUDO_VALIDE.test(pseudo)}
         onEnvoyer={async () => {
-          await changerPseudo(pseudo);
+          await changeUsername(pseudo);
           await recharger();
         }}
       >

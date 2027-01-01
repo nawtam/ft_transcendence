@@ -19,7 +19,7 @@ from src.dependencies import (
     SettingsDep,
     get_current_user,
 )
-from src.schemas.auth import LoginRequest, RegisterRequest, SessionOut, UserOut
+from src.schemas.auth import LoginRequest, RegisterRequest, SessionOut, UsernameRequest, UserOut
 from src.security import (
     ACCESS_COOKIE_NAME,
     REFRESH_COOKIE_NAME,
@@ -31,6 +31,7 @@ from src.security import (
     hash_password,
     hash_refresh_token,
     password_needs_rehash,
+    set_access_cookie,
     set_auth_cookies,
     utcnow,
     verify_password,
@@ -38,6 +39,7 @@ from src.security import (
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
+USERNAME_TAKEN = "Ce pseudo est déjà utilisé"
 INVALID_CREDENTIALS = "Identifiant ou mot de passe incorrect"
 # /session renouvelle un jeton d'accès qui expire dans moins de deux minutes.
 RENEW_BEFORE_SECONDS = 120
@@ -96,7 +98,7 @@ def register(
 
     # Unicité du pseudo insensible à la casse ("Nawel" bloque "nawel").
     if db.scalar(select(User.id).where(func.lower(User.username) == payload.username.lower())):
-        raise HTTPException(status.HTTP_409_CONFLICT, detail="Ce pseudo est déjà utilisé")
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=USERNAME_TAKEN)
     if db.scalar(select(User.id).where(User.email == email)):
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Cet email est déjà utilisé")
 
@@ -305,4 +307,30 @@ def logout(request: Request, db: DbSession, settings: SettingsDep) -> Response:
 
 @router.get("/me", response_model=UserOut)
 def me(user: CurrentUser) -> UserOut:
+    return UserOut.model_validate(user)
+
+
+@router.post("/me/username", response_model=UserOut)
+def change_username(
+    payload: UsernameRequest,
+    response: Response,
+    db: DbSession,
+    settings: SettingsDep,
+    user: CurrentUser,
+) -> UserOut:
+    """Rename the signed-in user and issue a new access token, which contains the username."""
+    taken = select(User.id).where(
+        func.lower(User.username) == payload.username.lower(), User.id != user.id
+    )
+    if db.scalar(taken):
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=USERNAME_TAKEN)
+    user.username = payload.username
+    try:
+        db.commit()
+    except IntegrityError:
+        # Two players asked for the same name at once: the UNIQUE index decides.
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=USERNAME_TAKEN) from None
+    access = create_access_token(user_id=user.id, username=user.username)
+    set_access_cookie(response, access, settings)
     return UserOut.model_validate(user)

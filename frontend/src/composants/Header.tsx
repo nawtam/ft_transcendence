@@ -149,7 +149,7 @@ function MenuJoueur({ joueur }: { joueur: Joueur }) {
   const ref = useRef<HTMLDivElement>(null);
   const [ouvert, setOuvert] = useMenu(ref);
   const { deconnecter } = useJoueur();
-  const { demandes, messagesNonLus } = useSocial();
+  const { demandes, messagesNonLus, myAvatar } = useSocial();
   const demandesRecues = demandes.filter((d) => d.sens === 'recue').length;
   const navigate = useNavigate();
 
@@ -168,7 +168,7 @@ function MenuJoueur({ joueur }: { joueur: Joueur }) {
         aria-expanded={ouvert}
         onClick={() => setOuvert(!ouvert)}
       >
-        <Avatar pseudo={joueur.pseudo} taille={38} />
+        <Avatar pseudo={joueur.pseudo} image={myAvatar} taille={38} />
         <span className="player-info">
           <span className="player-pseudo">{joueur.pseudo}</span>
           <span className="player-titre">{joueur.titre}</span>

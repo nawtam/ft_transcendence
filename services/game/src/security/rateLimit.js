@@ -59,6 +59,8 @@ const limits = {
   chat: createLimiter({ max: 10, windowMs: 10 * 1000 }),
   // Sauvegardes manuelles et chargements, par joueur.
   save: createLimiter({ max: 6, windowMs: MINUTE }),
+  // Avatar uploads, per player.
+  avatar: createLimiter({ max: 10, windowMs: 10 * MINUTE }),
   // Messages privés et de groupe, par joueur.
   message: createLimiter({ max: 15, windowMs: 10 * 1000 }),
   // Demandes d'ami, recherches, invitations : freine le harcèlement et l'énumération des comptes.
