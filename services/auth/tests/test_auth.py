@@ -57,6 +57,32 @@ def test_login(client: TestClient) -> None:
     assert client.get("/auth/me").status_code == 200
 
 
+def test_login_accepts_email_or_username_in_any_case(client: TestClient) -> None:
+    register(client)
+    for identifier in ("nawel@exemple.fr", "NAWEL@Exemple.FR", " nawel@exemple.fr ", "nAWEL"):
+        client.cookies.clear()
+        r = client.post(
+            "/auth/login", json={"username": identifier, "password": USER["password"]}
+        )
+        assert r.status_code == 200, identifier
+        assert r.json()["username"] == "Nawel"
+
+
+def test_login_does_not_reveal_which_emails_exist(client: TestClient) -> None:
+    register(client)
+    known = client.post("/auth/login", json={"username": USER["email"], "password": "x"})
+    unknown = client.post("/auth/login", json={"username": "no@exemple.fr", "password": "x"})
+    assert known.status_code == unknown.status_code == 401
+    assert known.json() == unknown.json()
+
+
+def test_login_accepts_long_emails(client: TestClient) -> None:
+    email = "a-rather-long-address-for-a-player@exemple.fr"
+    register(client, email=email)
+    r = client.post("/auth/login", json={"username": email, "password": USER["password"]})
+    assert r.status_code == 200
+
+
 def test_access_token_claims(client: TestClient) -> None:
     register(client)
     claims = decode_access_token(client.cookies[ACCESS_COOKIE_NAME])

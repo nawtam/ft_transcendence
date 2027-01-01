@@ -9,7 +9,7 @@ function Connexion() {
   const { joueur, recharger } = useJoueur()
   // Page demandée avant d'être renvoyé ici (voir RequireAuth)
   const de: string = useLocation().state?.de ?? '/'
-  const [pseudo, setPseudo] = useState('')
+  const [identifier, setIdentifier] = useState('')
   const [mdp, setMdp] = useState('')
   const [erreur, setErreur] = useState('')
   const [enCours, setEnCours] = useState(false)
@@ -24,7 +24,7 @@ function Connexion() {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: pseudo, password: mdp }),
+        body: JSON.stringify({ username: identifier, password: mdp }),
       })
 
       if (!res.ok) {
@@ -50,15 +50,15 @@ function Connexion() {
       <main className="box">
         <h1 className="box-title">Bienvenue</h1>
         <form className="form" onSubmit={gererSoumission}>
-          <label className="id" htmlFor="connexion-pseudo">Pseudo</label>
+          <label className="id" htmlFor="connexion-pseudo">Pseudo ou email</label>
           <input
             id="connexion-pseudo"
             type="text"
-            placeholder="Nom d'aventurier"
+            placeholder="Nom d'aventurier ou email"
             autoComplete="username"
             required
-            value={pseudo}
-            onChange={(e) => setPseudo(e.target.value)}
+            value={identifier}
+            onChange={(e) => setIdentifier(e.target.value)}
           />
 
           <label className="mdp" htmlFor="connexion-mdp">Mot de passe</label>

@@ -38,7 +38,7 @@ from src.security import (
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-INVALID_CREDENTIALS = "Pseudo ou mot de passe incorrect"
+INVALID_CREDENTIALS = "Identifiant ou mot de passe incorrect"
 # /session renouvelle un jeton d'accès qui expire dans moins de deux minutes.
 RENEW_BEFORE_SECONDS = 120
 
@@ -117,6 +117,14 @@ def register(
     return UserOut.model_validate(user)
 
 
+def _find_user(db: Session, identifier: str) -> User | None:
+    """Find a user by email or username, ignoring case. Usernames never contain "@"."""
+    identifier = identifier.lower()
+    if "@" in identifier:
+        return db.scalar(select(User).where(User.email == identifier))
+    return db.scalar(select(User).where(func.lower(User.username) == identifier))
+
+
 @router.post("/login", response_model=UserOut)
 def login(
     payload: LoginRequest,
@@ -126,20 +134,23 @@ def login(
     limits: Limits,
     address: ClientAddress,
 ) -> UserOut:
-    account = f"{address}|{payload.username.lower()}"
-    # Vérifié avant Argon2 : un essai refusé ne doit rien coûter au serveur.
+    user = _find_user(db, payload.username)
+    # Count attempts per account, so username and email share the same limit.
+    target = f"id|{user.id}" if user else f"unknown|{payload.username.lower()}"
+    account = f"{address}|{target}"
+    # Checked before Argon2, so a blocked attempt stays cheap for the server.
     wait = max(limits.login_account.retry_after(account), limits.login_address.retry_after(address))
     if wait:
-        logger.warning("Connexions freinées : compte %r depuis %s", payload.username, address)
+        logger.warning("Login throttled: user %s from %s", user.id if user else None, address)
         raise _too_many(wait)
 
     def refuse() -> HTTPException:
         limits.login_account.hit(account)
         limits.login_address.hit(address)
-        logger.info("Connexion refusée : compte %r depuis %s", payload.username, address)
+        # Log the id, not the input: it may be an email address.
+        logger.info("Login refused: user %s from %s", user.id if user else None, address)
         return HTTPException(status.HTTP_401_UNAUTHORIZED, detail=INVALID_CREDENTIALS)
 
-    user = db.scalar(select(User).where(User.username == payload.username))
     if user is None:
         burn_password_check(payload.password)
         raise refuse()

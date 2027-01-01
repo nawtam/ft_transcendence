@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ensureMoi, logout, refreshSession } from './authSession';
+import { fetchCurrentUser, logout, refreshSession } from './authSession';
 import { choisirTitre, getMonTitre } from '../back/compte';
 
 export interface Joueur {
@@ -31,10 +31,10 @@ export function JoueurProvider({ children }: { children: ReactNode }) {
   const [pret, setPret] = useState(false);
 
   const recharger = useCallback(async () => {
-    const moi = await ensureMoi();
+    const moi = await fetchCurrentUser();
     const titre = moi ? await getMonTitre().catch(() => 'Aventurier') : '';
     setJoueur(
-      moi && { id: moi.id, pseudo: moi.username, titre, email: moi.email, inscritLe: moi.creeLe },
+      moi && { id: moi.id, pseudo: moi.username, titre, email: moi.email, inscritLe: moi.createdAt },
     );
     setPret(true);
   }, []);
