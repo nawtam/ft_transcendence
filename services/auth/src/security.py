@@ -152,9 +152,7 @@ def hash_refresh_token(raw: str) -> str:
 # --- Cookies ------------------------------------------------------------------
 
 
-def set_auth_cookies(
-    response: Response, access_token: str, refresh_token: str, settings: Settings
-) -> None:
+def set_access_cookie(response: Response, access_token: str, settings: Settings) -> None:
     response.set_cookie(
         ACCESS_COOKIE_NAME,
         access_token,
@@ -164,6 +162,12 @@ def set_auth_cookies(
         httponly=True,
         samesite="strict",
     )
+
+
+def set_auth_cookies(
+    response: Response, access_token: str, refresh_token: str, settings: Settings
+) -> None:
+    set_access_cookie(response, access_token, settings)
     response.set_cookie(
         REFRESH_COOKIE_NAME,
         refresh_token,
